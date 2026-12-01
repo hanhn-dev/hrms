@@ -39,6 +39,20 @@ function utcDateInput(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function parseHistoryFieldsParam(value: string | undefined | null): string[] {
+  if (!value) {
+    return [];
+  }
+  return Array.from(
+    new Set(
+      value
+        .split(",")
+        .map((field) => field.trim())
+        .filter(Boolean),
+    ),
+  );
+}
+
 export function resolveHistoryScreenFilters(input: {
   section?: string;
   from?: string;

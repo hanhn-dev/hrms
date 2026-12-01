@@ -1,5 +1,14 @@
 import type { HrmsDb } from "../../shared/client";
 import { normalizeDisplayValue, snapshotsToEvents } from "./diff";
+import {
+  formatHistoryDateDisplay,
+  looksLikeDateField,
+} from "./display-value";
+import {
+  applyEmploymentLookups,
+  loadEmploymentLookupMaps,
+  resolveManagerNames,
+} from "./employment-lookups";
 import { asNumber, asTimeStampIso, rowValue } from "./sql";
 import type { HistoryChangeEvent, HistoryEditor, HistorySnapshot } from "./types";
 
@@ -53,23 +62,42 @@ const SKIP = new Set(
     "RecordStatus",
     "AutoPresentEffectiveDate",
     "IsAutoPresent",
+    "EmployerID",
+    "EmployerId",
   ].map((s) => s.toLowerCase()),
 );
 
-function toValues(row: Record<string, unknown>): Record<string, string> {
+const MANAGER_COLUMNS = ["ReviewManager", "ReportsTo", "FunctionalManager"];
+
+function toValues(
+  row: Record<string, unknown>,
+  employmentMaps: Map<string, Map<string, string>>,
+  managerNames: Map<string, string>,
+): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, value] of Object.entries(row)) {
     if (SKIP.has(key.toLowerCase())) {
       continue;
     }
-    values[key] = normalizeDisplayValue(value);
+    let text = normalizeDisplayValue(value);
+    if (looksLikeDateField(key)) {
+      const formatted = formatHistoryDateDisplay(value);
+      if (formatted) {
+        text = formatted;
+      }
+    }
+    if (MANAGER_COLUMNS.includes(key) && text) {
+      text = managerNames.get(text) ?? text;
+    }
+    values[key] = text;
   }
-  return values;
+  return applyEmploymentLookups(values, employmentMaps);
 }
 
 export async function loadFutureHistory(
   db: HrmsDb,
   input: {
+    employerId: number;
     employeeId: number;
     editors: Map<number, HistoryEditor>;
   },
@@ -98,6 +126,34 @@ export async function loadFutureHistory(
     return [];
   }
 
+  let crossReporting = "N";
+  try {
+    const rows = await db.$queryRaw<Array<{ IsCrossReportingApplicable: string | null }>>`
+      SELECT TOP 1 ED.IsCrossReportingApplicable
+      FROM dbo.TEmployee AS E
+      INNER JOIN dbo.TEmployerDetails AS ED ON ED.Employerid = E.EmployerId
+      WHERE E.EmployeeId = ${input.employeeId}
+    `;
+    crossReporting = rows[0]?.IsCrossReportingApplicable === "Y" ? "Y" : "N";
+  } catch {
+    crossReporting = "N";
+  }
+
+  const managerIds: number[] = [];
+  for (const row of [...liveRows, ...futureRows]) {
+    for (const column of MANAGER_COLUMNS) {
+      const id = asNumber(rowValue(row, column));
+      if (id != null) {
+        managerIds.push(id);
+      }
+    }
+  }
+
+  const [employmentMaps, managerNames] = await Promise.all([
+    loadEmploymentLookupMaps(db, input.employerId),
+    resolveManagerNames(db, managerIds, crossReporting),
+  ]);
+
   const snapshots: HistorySnapshot[] = [];
 
   for (const row of liveRows) {
@@ -114,16 +170,19 @@ export async function loadFutureHistory(
       editorEmployeeId:
         asNumber(rowValue(row, "ModifiedBy", "UpdatedBy", "CreatedBy")) ?? null,
       isDeleted: false,
-      values: toValues(row),
+      values: toValues(row, employmentMaps, managerNames),
     });
   }
 
   for (const row of futureRows) {
     const effectiveDate = asTimeStampIso(rowValue(row, "EffectiveDate"));
-    const futureTransId = normalizeDisplayValue(rowValue(row, "FutureTransID", "FutureTransId"));
+    const futureTransId = normalizeDisplayValue(
+      rowValue(row, "FutureTransID", "FutureTransId"),
+    );
     const timeStamp =
-      asTimeStampIso(rowValue(row, "UpdatedDateUtc", "UpdatedDate", "EffectiveDate")) ??
-      effectiveDate;
+      asTimeStampIso(
+        rowValue(row, "UpdatedDateUtc", "UpdatedDate", "EffectiveDate"),
+      ) ?? effectiveDate;
     if (!timeStamp) {
       continue;
     }
@@ -134,7 +193,7 @@ export async function loadFutureHistory(
       editorEmployeeId:
         asNumber(rowValue(row, "UpdatedBy", "CreatedBy", "ModifiedBy")) ?? null,
       isDeleted: false,
-      values: toValues(row),
+      values: toValues(row, employmentMaps, managerNames),
       effectiveDate: effectiveDate ?? undefined,
       futureTransId: futureTransId || undefined,
     });
@@ -159,7 +218,6 @@ export async function loadFutureHistory(
     input.editors,
   );
 
-  // Attach future metadata onto changes that came from future snapshots.
   return events.map((event) => ({
     ...event,
     changes: event.changes.map((change) => {
@@ -167,16 +225,19 @@ export async function loadFutureHistory(
         (snap) =>
           snap.timeStamp === event.timeStamp &&
           snap.futureTransId &&
-          snap.values[Object.keys(snap.values).find((k) => labels[k] === change.field) ?? ""] !==
-            undefined,
+          snap.values[
+            Object.keys(snap.values).find((k) => labels[k] === change.field) ?? ""
+          ] !== undefined,
       );
       const byTrans = snapshots.find(
         (snap) => snap.timeStamp === event.timeStamp && Boolean(snap.futureTransId),
       );
       return {
         ...change,
-        effectiveDate: change.effectiveDate ?? byTrans?.effectiveDate ?? matching?.effectiveDate,
-        futureTransId: change.futureTransId ?? byTrans?.futureTransId ?? matching?.futureTransId,
+        effectiveDate:
+          change.effectiveDate ?? byTrans?.effectiveDate ?? matching?.effectiveDate,
+        futureTransId:
+          change.futureTransId ?? byTrans?.futureTransId ?? matching?.futureTransId,
       };
     }),
   }));

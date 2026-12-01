@@ -11,6 +11,7 @@ export default async function EmployeeHistoryPage({
     section?: string;
     from?: string;
     to?: string;
+    fields?: string;
     page?: string;
   }>;
 }): Promise<React.JSX.Element> {
@@ -26,6 +27,7 @@ export default async function EmployeeHistoryPage({
       section={query.section}
       from={query.from}
       to={query.to}
+      fields={query.fields}
       page={query.page}
     />
   );

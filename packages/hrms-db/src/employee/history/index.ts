@@ -21,9 +21,18 @@ export {
   snapshotsToEvents,
 } from "./diff";
 export {
-  loadEmployeeHistoryChanges,
+  filterEventsByFields,
+  listHistoryFieldOptions,
   listHistorySectionOptions,
+  loadEmployeeHistoryChanges,
 } from "./load";
+export {
+  displayHistoryCell,
+  formatHistoryDateDisplay,
+  mergeEventsByStampEditor,
+  pendingCellValue,
+  resolveMappedValue,
+} from "./display-value";
 export type {
   CatalogueField,
   HistoryChangeEvent,

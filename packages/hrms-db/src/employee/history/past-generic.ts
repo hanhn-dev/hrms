@@ -2,9 +2,10 @@ import type { HrmsDb } from "../../shared/client";
 import {
   applyOptionMaps,
   catalogueLabels,
-  staticOptionMap,
+  loadCatalogueOptionMaps,
 } from "./catalogue";
 import { normalizeDisplayValue, snapshotsToEvents } from "./diff";
+import { mergeEventsByStampEditor } from "./display-value";
 import {
   applyPersonalLookups,
   loadPersonalLookupMaps,
@@ -149,6 +150,8 @@ export async function loadPastSectionFromSpec(
   db: HrmsDb,
   input: {
     spec: PastTableSpec;
+    employerId: number;
+    countryId: number;
     employeeId: number;
     from: Date | null;
     toExclusive: Date | null;
@@ -157,7 +160,11 @@ export async function loadPastSectionFromSpec(
   },
 ): Promise<HistoryChangeEvent[]> {
   const { labels, order } = catalogueLabels(input.catalogueFields);
-  const optionMaps = staticOptionMap(input.catalogueFields);
+  const optionMaps = await loadCatalogueOptionMaps(db, input.catalogueFields, {
+    employerId: input.employerId,
+    countryId: input.countryId,
+    employeeId: input.employeeId,
+  });
   const personalLookups =
     input.spec.sectionName === "Personal Details"
       ? await loadPersonalLookupMaps(db)
@@ -242,41 +249,15 @@ export async function loadPastSectionFromSpec(
     input.editors,
   );
 
-  if (input.spec.sectionId === 1 || input.spec.sectionName === "Personal Details") {
-    const customEvents = await loadSectionCustomFieldHistory(db, {
-      employeeId: input.employeeId,
-      sectionId: input.spec.sectionId,
-      sectionName: input.spec.sectionName,
-      from: input.from,
-      toExclusive: input.toExclusive,
-      editors: input.editors,
-    });
-    return mergeEventsByStampEditor(baseEvents, customEvents);
-  }
-
-  return baseEvents;
-}
-
-/** Merge same timestamp+editor+section events (My Details String_agg grouping). */
-function mergeEventsByStampEditor(
-  ...batches: HistoryChangeEvent[][]
-): HistoryChangeEvent[] {
-  const map = new Map<string, HistoryChangeEvent>();
-  for (const batch of batches) {
-    for (const event of batch) {
-      const key = `${event.timeStamp}|${event.editor.id}|${event.editor.name}|${event.section}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.changes.push(...event.changes);
-      } else {
-        map.set(key, {
-          ...event,
-          changes: [...event.changes],
-        });
-      }
-    }
-  }
-  return Array.from(map.values());
+  const customEvents = await loadSectionCustomFieldHistory(db, {
+    employeeId: input.employeeId,
+    sectionId: input.spec.sectionId,
+    sectionName: input.spec.sectionName,
+    from: input.from,
+    toExclusive: input.toExclusive,
+    editors: input.editors,
+  });
+  return mergeEventsByStampEditor(baseEvents, customEvents);
 }
 
 export async function loadEmployeeCountryId(

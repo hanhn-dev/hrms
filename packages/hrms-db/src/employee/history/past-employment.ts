@@ -6,6 +6,8 @@ import {
   normalizeDisplayValue,
   snapshotsToEvents,
 } from "./diff";
+import { mergeEventsByStampEditor } from "./display-value";
+import { loadSectionCustomFieldHistory } from "./past-custom-fields";
 import { asNumber, asTimeStampIso } from "./sql";
 import type {
   HistoryChangeEvent,
@@ -294,7 +296,7 @@ export async function loadEmploymentHistory(
             H.ConfirmationDueDate,
             H.ConfirmationDate,
             H.NoticePeriod,
-            CAST(H.CategoryId AS VARCHAR(50)) AS SkillCategory,
+            ISNULL(Cat.CategoryName, CAST(H.CategoryId AS VARCHAR(50))) AS SkillCategory,
             H.PreviousExperience,
             H.SameOrgPreExp,
             H.SameOrgPreEmpNo,
@@ -320,6 +322,8 @@ export async function loadEmploymentHistory(
             ON Cal.CalendarId = H.Calendarid AND Cal.EmployerID = H.EmployerID
         LEFT JOIN dbo.TSHIFTMASTER AS SM
             ON SM.ShiftId = H.ShiftType AND SM.EmployerID = H.EmployerID
+        LEFT JOIN dbo.TCategory AS Cat
+            ON Cat.ID = H.CategoryId AND Cat.EmployerId = H.EmployerID AND Cat.IsActive = 'Y'
         WHERE H.EmployeeId = ${input.employeeId}
           AND H.ModifiedDateUtcTime >= ${input.from}
           AND H.ModifiedDateUtcTime < ${input.toExclusive}
@@ -347,7 +351,7 @@ export async function loadEmploymentHistory(
             H.ConfirmationDueDate,
             H.ConfirmationDate,
             H.NoticePeriod,
-            CAST(H.CategoryId AS VARCHAR(50)) AS SkillCategory,
+            ISNULL(Cat.CategoryName, CAST(H.CategoryId AS VARCHAR(50))) AS SkillCategory,
             H.PreviousExperience,
             H.SameOrgPreExp,
             H.SameOrgPreEmpNo,
@@ -373,6 +377,8 @@ export async function loadEmploymentHistory(
             ON Cal.CalendarId = H.Calendarid AND Cal.EmployerID = H.EmployerID
         LEFT JOIN dbo.TSHIFTMASTER AS SM
             ON SM.ShiftId = H.ShiftType AND SM.EmployerID = H.EmployerID
+        LEFT JOIN dbo.TCategory AS Cat
+            ON Cat.ID = H.CategoryId AND Cat.EmployerId = H.EmployerID AND Cat.IsActive = 'Y'
         WHERE H.EmployeeId = ${input.employeeId}
       `,
       db.$queryRaw<OrgReportRow[]>`
@@ -515,9 +521,19 @@ export async function loadEmploymentHistory(
     input.editors,
   );
 
-  return [...infoEvents, ...typeEvents, ...reportEvents].filter((event) =>
-    isTimestampInWindow(event.timeStamp, input.from, input.toExclusive),
+  const baseEvents = [...infoEvents, ...typeEvents, ...reportEvents].filter(
+    (event) =>
+      isTimestampInWindow(event.timeStamp, input.from, input.toExclusive),
   );
+  const customEvents = await loadSectionCustomFieldHistory(db, {
+    employeeId: input.employeeId,
+    sectionId: 14,
+    sectionName: "Current Employment Details",
+    from: input.from,
+    toExclusive: input.toExclusive,
+    editors: input.editors,
+  });
+  return mergeEventsByStampEditor(baseEvents, customEvents);
 }
 
 export async function gatherEmploymentEditorIds(

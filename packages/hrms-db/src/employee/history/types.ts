@@ -32,6 +32,8 @@ export type LoadEmployeeHistoryInput = {
   section?: string | null;
   from?: string | null;
   to?: string | null;
+  /** Display-text field labels to keep (case-insensitive). Empty = all fields. */
+  fields?: string[] | null;
   pageNumber?: number;
   pageSize?: number;
 };

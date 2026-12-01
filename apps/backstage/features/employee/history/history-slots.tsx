@@ -2,7 +2,10 @@ import { captureQueryScript, missingObjectName } from "@hrms/db";
 import { Alert, Card } from "antd";
 import type { HistoryViewType } from "@hrms/db";
 import { HistoryPanel } from "@/features/employee/history/history-panel";
-import { getEmployeeHistoryChanges } from "@/features/employee/history/queries";
+import {
+  getEmployeeHistoryChanges,
+  getHistoryFieldOptions,
+} from "@/features/employee/history/queries";
 import { MissingObjectAlert } from "@/shared/ui";
 
 export async function EmployeeHistorySlot({
@@ -12,6 +15,7 @@ export async function EmployeeHistorySlot({
   section,
   from,
   to,
+  fields,
   pageNumber,
   pageSize,
 }: {
@@ -21,24 +25,34 @@ export async function EmployeeHistorySlot({
   section: string | null;
   from: string | null;
   to: string | null;
+  fields: string[];
   pageNumber: number;
   pageSize: number;
 }): Promise<React.JSX.Element> {
   let result: Awaited<ReturnType<typeof getEmployeeHistoryChanges>> = null;
+  let fieldOptions: Array<{ value: string; label: string }> = [];
   let queryScript = "";
   let missingObject: string | null = null;
   try {
-    const loaded = await captureQueryScript(() =>
-      getEmployeeHistoryChanges(employerId, employmentNumber, {
-        type,
-        section,
-        from,
-        to,
-        pageNumber,
-        pageSize,
-      }),
-    );
-    result = loaded.result;
+    const loaded = await captureQueryScript(async () => {
+      const [history, options] = await Promise.all([
+        getEmployeeHistoryChanges(employerId, employmentNumber, {
+          type,
+          section,
+          from,
+          to,
+          fields,
+          pageNumber,
+          pageSize,
+        }),
+        section
+          ? getHistoryFieldOptions(employerId, employmentNumber, section)
+          : Promise.resolve([]),
+      ]);
+      return { history, options };
+    });
+    result = loaded.result.history;
+    fieldOptions = loaded.result.options;
     queryScript = loaded.script;
   } catch (error) {
     missingObject = missingObjectName(error);
@@ -62,6 +76,8 @@ export async function EmployeeHistorySlot({
         section={section}
         from={from}
         to={to}
+        fields={fields}
+        fieldOptions={fieldOptions}
         pageNumber={pageNumber}
         pageSize={pageSize}
         totalItems={result.totalItems}

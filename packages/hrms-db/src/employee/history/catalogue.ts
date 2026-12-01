@@ -1,4 +1,5 @@
 import { Prisma } from "../../generated/prisma/client";
+import { assertSelectOnly } from "../../dbs/select-guard";
 import type { HrmsDb } from "../../shared/client";
 import type { CatalogueField } from "./types";
 
@@ -124,40 +125,166 @@ export function catalogueLabels(fields: CatalogueField[]): {
   return { labels, order };
 }
 
+function parseStaticOptionArray(trimmed: string): Map<string, string> | null {
+  if (!trimmed.startsWith("[")) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
+    const map = new Map<string, string>();
+    for (const item of parsed) {
+      if (item && typeof item === "object") {
+        const rec = item as Record<string, unknown>;
+        const id = String(
+          rec.ID ?? rec.id ?? rec.Id ?? rec.value ?? rec.Value ?? "",
+        );
+        const label = String(
+          rec.Value ??
+            rec.value ??
+            rec.label ??
+            rec.Label ??
+            rec.text ??
+            rec.Text ??
+            id,
+        );
+        if (id) {
+          map.set(id, label);
+        }
+      }
+    }
+    return map.size > 0 ? map : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Parse static option arrays from FieldType_JSON_SQL when present. */
 export function staticOptionMap(fields: CatalogueField[]): Map<string, Map<string, string>> {
   const out = new Map<string, Map<string, string>>();
   for (const field of fields) {
-    if (!field.dbColumn || !field.fieldTypeJsonSql) {
+    if (!field.fieldTypeJsonSql) {
+      continue;
+    }
+    const map = parseStaticOptionArray(field.fieldTypeJsonSql.trim());
+    if (!map) {
+      continue;
+    }
+    const keys = [
+      field.dbColumn,
+      field.fieldName,
+      field.displayText,
+    ].filter((key): key is string => Boolean(key));
+    for (const key of keys) {
+      if (!out.has(key)) {
+        out.set(key, map);
+      }
+    }
+  }
+  return out;
+}
+
+function bindLookupSql(
+  sql: string,
+  params: { employerId: number; countryId: number; employeeId: number },
+): string {
+  let next = sql;
+  // Core API replaces the first `?` with employerId.
+  if (/\?/.test(next)) {
+    next = next.replace(/\?/, String(params.employerId));
+  }
+  next = next
+    .replace(/@EmployerId\b/gi, String(params.employerId))
+    .replace(/@CountryId\b/gi, String(params.countryId))
+    .replace(/@EmployeeId\b/gi, String(params.employeeId));
+  return next;
+}
+
+function optionMapFromRows(
+  rows: Array<Record<string, unknown>>,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const row of rows) {
+    const keys = Object.keys(row);
+    const idKey =
+      keys.find((key) => key.toLowerCase() === "id") ??
+      keys.find((key) => key.toLowerCase() === "value") ??
+      keys[0];
+    const labelKey =
+      keys.find((key) => key.toLowerCase() === "value" && key !== idKey) ??
+      keys.find((key) =>
+        ["label", "text", "name", "displayname", "displaytext"].includes(
+          key.toLowerCase(),
+        ),
+      ) ??
+      keys.find((key) => key !== idKey) ??
+      idKey;
+    if (!idKey) {
+      continue;
+    }
+    const id = String(row[idKey] ?? "").trim();
+    const label = String(row[labelKey ?? idKey] ?? id).trim();
+    if (id) {
+      map.set(id, label || id);
+    }
+  }
+  return map;
+}
+
+/**
+ * Build id→label maps from FieldType_JSON_SQL — static JSON arrays and live SELECT lookups.
+ * Failures are swallowed so a bad SQL string never blank the history page.
+ */
+export async function loadCatalogueOptionMaps(
+  db: HrmsDb,
+  fields: CatalogueField[],
+  params: { employerId: number; countryId: number; employeeId: number },
+): Promise<Map<string, Map<string, string>>> {
+  const out = staticOptionMap(fields);
+  const sqlCache = new Map<string, Map<string, string>>();
+
+  for (const field of fields) {
+    if (!field.fieldTypeJsonSql) {
       continue;
     }
     const trimmed = field.fieldTypeJsonSql.trim();
-    if (!trimmed.startsWith("[")) {
+    if (!trimmed || trimmed.startsWith("[")) {
       continue;
     }
-    try {
-      const parsed = JSON.parse(trimmed) as unknown;
-      if (!Array.isArray(parsed)) {
-        continue;
+
+    let map = sqlCache.get(trimmed);
+    if (!map) {
+      map = new Map();
+      try {
+        const bound = bindLookupSql(trimmed, params);
+        const selectSql = assertSelectOnly(bound);
+        const rows = await db.$queryRawUnsafe<Array<Record<string, unknown>>>(
+          selectSql,
+        );
+        map = optionMapFromRows(rows);
+      } catch {
+        map = new Map();
       }
-      const map = new Map<string, string>();
-      for (const item of parsed) {
-        if (item && typeof item === "object") {
-          const rec = item as Record<string, unknown>;
-          const id = String(rec.id ?? rec.Id ?? rec.value ?? rec.Value ?? "");
-          const label = String(rec.label ?? rec.Label ?? rec.text ?? rec.Text ?? id);
-          if (id) {
-            map.set(id, label);
-          }
-        }
+      sqlCache.set(trimmed, map);
+    }
+
+    if (map.size === 0) {
+      continue;
+    }
+    const keys = [
+      field.dbColumn,
+      field.fieldName,
+      field.displayText,
+    ].filter((key): key is string => Boolean(key));
+    for (const key of keys) {
+      if (!out.has(key)) {
+        out.set(key, map);
       }
-      if (map.size > 0) {
-        out.set(field.dbColumn, map);
-      }
-    } catch {
-      // ignore invalid JSON option payloads
     }
   }
+
   return out;
 }
 
@@ -171,6 +298,17 @@ export function applyOptionMaps(
     if (raw == null || raw === "") {
       continue;
     }
+    if (raw.includes(",")) {
+      const parts = raw
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const resolved = parts.map((part) => map.get(part) ?? part);
+      if (resolved.some((part, index) => part !== parts[index])) {
+        next[column] = resolved.join(" & ");
+      }
+      continue;
+    }
     const resolved = map.get(raw);
     if (resolved) {
       next[column] = resolved;
@@ -178,3 +316,10 @@ export function applyOptionMaps(
   }
   return next;
 }
+
+/** Pure helpers exported for unit tests. */
+export const __catalogueOptionTest = {
+  parseStaticOptionArray,
+  bindLookupSql,
+  optionMapFromRows,
+};

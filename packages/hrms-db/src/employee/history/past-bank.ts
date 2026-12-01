@@ -4,6 +4,8 @@ import {
   groupFieldChangesIntoEvents,
   normalizeDisplayValue,
 } from "./diff";
+import { mergeEventsByStampEditor } from "./display-value";
+import { loadSectionCustomFieldHistory } from "./past-custom-fields";
 import { asNumber, asTimeStampIso, isTruthyDeleted } from "./sql";
 import type {
   HistoryChangeEvent,
@@ -214,7 +216,20 @@ export async function loadBankHistory(
     }
   }
 
-  return groupFieldChangesIntoEvents("Bank Details", fieldRows, input.editors);
+  const baseEvents = groupFieldChangesIntoEvents(
+    "Bank Details",
+    fieldRows,
+    input.editors,
+  );
+  const customEvents = await loadSectionCustomFieldHistory(db, {
+    employeeId: input.employeeId,
+    sectionId: 7,
+    sectionName: "Bank Details",
+    from: input.from,
+    toExclusive: input.toExclusive,
+    editors: input.editors,
+  });
+  return mergeEventsByStampEditor(baseEvents, customEvents);
 }
 
 export async function gatherBankEditorIds(

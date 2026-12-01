@@ -22,6 +22,7 @@ import {
   type HistoryViewFilter,
 } from "@/features/employee/history/catalog";
 import { formatDate } from "@/shared/format-date";
+import { SearchSelect } from "@/shared/ui";
 
 const { Text } = Typography;
 
@@ -50,6 +51,8 @@ export function HistoryPanel({
   section,
   from,
   to,
+  fields,
+  fieldOptions,
   pageNumber,
   pageSize,
   totalItems,
@@ -60,6 +63,8 @@ export function HistoryPanel({
   section: string | null;
   from: string | null;
   to: string | null;
+  fields: string[];
+  fieldOptions: Array<{ value: string; label: string }>;
   pageNumber: number;
   pageSize: number;
   totalItems: number;
@@ -84,6 +89,7 @@ export function HistoryPanel({
       section,
       from,
       to,
+      fields: fields.length > 0 ? fields.join(",") : null,
       page: pageNumber > 1 ? String(pageNumber) : null,
     };
     for (const [key, value] of Object.entries({ ...current, ...patch })) {
@@ -92,7 +98,6 @@ export function HistoryPanel({
       }
       next.set(key, value);
     }
-    // Explicit deletes from patch
     for (const [key, value] of Object.entries(patch)) {
       if (value == null || value === "") {
         next.delete(key);
@@ -114,6 +119,7 @@ export function HistoryPanel({
             updateQuery({
               type: String(value) === "History" ? null : String(value),
               page: null,
+              fields: null,
               ...(value === "Future"
                 ? { section: "Current Employment Details" }
                 : { section }),
@@ -135,6 +141,25 @@ export function HistoryPanel({
           onChange={(value) => {
             updateQuery({
               section: value ?? null,
+              fields: null,
+              page: null,
+            });
+          }}
+        />
+        <SearchSelect
+          className="min-w-72"
+          allowClear
+          mode="multiple"
+          maxTagCount="responsive"
+          placeholder="Filter by field"
+          value={fields}
+          options={fieldOptions}
+          onChange={(value) => {
+            const selected = Array.isArray(value)
+              ? value.map(String).filter(Boolean)
+              : [];
+            updateQuery({
+              fields: selected.length > 0 ? selected.join(",") : null,
               page: null,
             });
           }}

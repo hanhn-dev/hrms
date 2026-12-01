@@ -1,5 +1,6 @@
 import {
   loadEmployeeHistoryChanges,
+  listHistoryFieldOptions,
   listHistorySectionOptions,
   resolveEmployee,
   type HistoryChangeResponse,
@@ -18,6 +19,7 @@ export async function getEmployeeHistoryChanges(
     section?: string | null;
     from?: string | null;
     to?: string | null;
+    fields?: string[] | null;
     pageNumber?: number;
     pageSize?: number;
   },
@@ -35,6 +37,7 @@ export async function getEmployeeHistoryChanges(
     section: input.section,
     from: input.from,
     to: input.to,
+    fields: input.fields,
     pageNumber: input.pageNumber,
     pageSize: input.pageSize,
   });
@@ -43,4 +46,22 @@ export async function getEmployeeHistoryChanges(
 export async function getHistorySectionOptions() {
   await requireFeature("employers");
   return listHistorySectionOptions();
+}
+
+export async function getHistoryFieldOptions(
+  employerId: number,
+  employmentNumber: string,
+  section: string,
+): Promise<Array<{ value: string; label: string }>> {
+  await requireFeature("employers");
+  const db = await getHrmsDb();
+  const identity = await resolveEmployee(db, employerId, employmentNumber);
+  if (!identity) {
+    return [];
+  }
+  return listHistoryFieldOptions(db, {
+    employerId,
+    employeeId: identity.employeeId,
+    section,
+  });
 }

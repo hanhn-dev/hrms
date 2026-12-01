@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { HISTORY_VIEW_TYPES, type HistoryViewType } from "@hrms/db";
-import { resolveHistoryScreenFilters } from "@/features/employee/history/catalog";
+import {
+  parseHistoryFieldsParam,
+  resolveHistoryScreenFilters,
+} from "@/features/employee/history/catalog";
 import { EmployeeHistorySlot } from "@/features/employee/history/history-slots";
 import { Employee360Nav, PageHelp, SectionFallback } from "@/shared/ui";
 
@@ -18,6 +21,7 @@ export function EmployeeHistoryScreen({
   section: sectionRaw,
   from,
   to,
+  fields: fieldsRaw,
   page: pageRaw,
 }: {
   employerId: number;
@@ -26,6 +30,7 @@ export function EmployeeHistoryScreen({
   section?: string;
   from?: string;
   to?: string;
+  fields?: string;
   page?: string;
 }): React.JSX.Element {
   const type = parseType(typeRaw);
@@ -36,6 +41,7 @@ export function EmployeeHistoryScreen({
     from,
     to,
   });
+  const fields = parseHistoryFieldsParam(fieldsRaw);
   const pageNumber = Math.max(1, Number(pageRaw ?? "1") || 1);
   const pageSize = 30;
 
@@ -58,6 +64,13 @@ export function EmployeeHistoryScreen({
             description:
               "The date picker starts with the last 90 days. Widen or narrow it as needed. Future and Pending ignore the date picker.",
           },
+          {
+            id: "fields",
+            type: "info",
+            title: "Filter by field",
+            description:
+              "The field multi-select lists System, Country, and Custom fields for the selected section. Choosing fields keeps only events that changed those fields.",
+          },
         ]}
       />
       <Employee360Nav employerId={employerId} employmentNumber={employmentNumber} />
@@ -65,6 +78,7 @@ export function EmployeeHistoryScreen({
         <EmployeeHistorySlot
           employerId={employerId}
           employmentNumber={employmentNumber}
+          fields={fields}
           from={filters.from || null}
           pageNumber={pageNumber}
           pageSize={pageSize}

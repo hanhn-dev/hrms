@@ -2,9 +2,11 @@ import type { HrmsDb } from "../../shared/client";
 import { employeeIdSchema, parseEmployerId } from "../../shared/ids";
 import { loadHistoryCatalogue } from "./catalogue";
 import { compareTimeStampDesc, resolveHistoryDateWindow } from "./dates";
+import { mergeEventsByStampEditor } from "./display-value";
 import { loadHistoryEditors } from "./editors";
 import { loadFutureHistory } from "./future";
 import { gatherBankEditorIds, loadBankHistory } from "./past-bank";
+import { gatherCustomFieldEditorIds, loadSectionCustomFieldHistory } from "./past-custom-fields";
 import {
   gatherEmploymentEditorIds,
   loadEmploymentHistory,
@@ -21,6 +23,7 @@ import {
   HISTORY_SECTIONS,
   isHistorySectionName,
   resolveHistorySectionName,
+  sectionIdForName,
 } from "./sections";
 import { sqlIdent, sqlTable } from "./sql";
 import type {
@@ -29,6 +32,37 @@ import type {
   HistoryEditor,
   LoadEmployeeHistoryInput,
 } from "./types";
+
+function normalizeFieldFilter(fields: string[] | null | undefined): string[] {
+  if (!fields || fields.length === 0) {
+    return [];
+  }
+  return Array.from(
+    new Set(
+      fields
+        .map((field) => field.trim())
+        .filter((field) => field.length > 0),
+    ),
+  );
+}
+
+export function filterEventsByFields(
+  events: HistoryChangeEvent[],
+  fields: string[],
+): HistoryChangeEvent[] {
+  if (fields.length === 0) {
+    return events;
+  }
+  const wanted = new Set(fields.map((field) => field.toLowerCase()));
+  return events
+    .map((event) => ({
+      ...event,
+      changes: event.changes.filter((change) =>
+        wanted.has(change.field.toLowerCase()),
+      ),
+    }))
+    .filter((event) => event.changes.length > 0);
+}
 
 function mergeSortPage(
   events: HistoryChangeEvent[],
@@ -120,6 +154,14 @@ async function gatherPastEditorIds(
         toExclusive: input.toExclusive,
       }),
     );
+    tasks.push(
+      gatherCustomFieldEditorIds(db, {
+        employeeId: input.employeeId,
+        sectionId: spec.sectionId,
+        from: input.from,
+        toExclusive: input.toExclusive,
+      }),
+    );
   }
 
   if (want("Skill Details")) {
@@ -130,6 +172,14 @@ async function gatherPastEditorIds(
         editorColumn: "LastUpdatedBy",
         timestampColumn: "LastModifyOnUtcTime",
         employeeId: input.employeeId,
+        from: input.from,
+        toExclusive: input.toExclusive,
+      }),
+    );
+    tasks.push(
+      gatherCustomFieldEditorIds(db, {
+        employeeId: input.employeeId,
+        sectionId: 2,
         from: input.from,
         toExclusive: input.toExclusive,
       }),
@@ -147,9 +197,25 @@ async function gatherPastEditorIds(
         toExclusive: input.toExclusive,
       }),
     );
+    tasks.push(
+      gatherCustomFieldEditorIds(db, {
+        employeeId: input.employeeId,
+        sectionId: 3,
+        from: input.from,
+        toExclusive: input.toExclusive,
+      }),
+    );
   }
   if (want("Current Employment Details")) {
     tasks.push(gatherEmploymentEditorIds(db, input));
+    tasks.push(
+      gatherCustomFieldEditorIds(db, {
+        employeeId: input.employeeId,
+        sectionId: 14,
+        from: input.from,
+        toExclusive: input.toExclusive,
+      }),
+    );
   }
   if (want("Passport Details")) {
     tasks.push(
@@ -166,6 +232,14 @@ async function gatherPastEditorIds(
   }
   if (want("Bank Details")) {
     tasks.push(gatherBankEditorIds(db, input));
+    tasks.push(
+      gatherCustomFieldEditorIds(db, {
+        employeeId: input.employeeId,
+        sectionId: 7,
+        from: input.from,
+        toExclusive: input.toExclusive,
+      }),
+    );
   }
 
   const batches = await Promise.all(tasks);
@@ -196,7 +270,10 @@ async function loadPastEvents(
       ...specs.map((spec) => spec.sectionId),
       ...(!sectionFilter || sectionFilter === "Skill Details" ? [2] : []),
       ...(!sectionFilter || sectionFilter === "Domain Details" ? [3] : []),
-      ...(!sectionFilter || sectionFilter === "Current Employment Details" ? [14] : []),
+      ...(!sectionFilter || sectionFilter === "Current Employment Details"
+        ? [14]
+        : []),
+      ...(!sectionFilter || sectionFilter === "Bank Details" ? [7] : []),
     ]),
   );
 
@@ -212,6 +289,8 @@ async function loadPastEvents(
     loaders.push(
       loadPastSectionFromSpec(db, {
         spec,
+        employerId: input.employerId,
+        countryId,
         employeeId: input.employeeId,
         from: input.from,
         toExclusive: input.toExclusive,
@@ -222,22 +301,44 @@ async function loadPastEvents(
   }
   if (!sectionFilter || sectionFilter === "Skill Details") {
     loaders.push(
-      loadSkillHistory(db, {
-        employeeId: input.employeeId,
-        from: input.from,
-        toExclusive: input.toExclusive,
-        editors: input.editors,
-      }),
+      (async () => {
+        const base = await loadSkillHistory(db, {
+          employeeId: input.employeeId,
+          from: input.from,
+          toExclusive: input.toExclusive,
+          editors: input.editors,
+        });
+        const custom = await loadSectionCustomFieldHistory(db, {
+          employeeId: input.employeeId,
+          sectionId: 2,
+          sectionName: "Skill Details",
+          from: input.from,
+          toExclusive: input.toExclusive,
+          editors: input.editors,
+        });
+        return mergeEventsByStampEditor(base, custom);
+      })(),
     );
   }
   if (!sectionFilter || sectionFilter === "Domain Details") {
     loaders.push(
-      loadDomainHistory(db, {
-        employeeId: input.employeeId,
-        from: input.from,
-        toExclusive: input.toExclusive,
-        editors: input.editors,
-      }),
+      (async () => {
+        const base = await loadDomainHistory(db, {
+          employeeId: input.employeeId,
+          from: input.from,
+          toExclusive: input.toExclusive,
+          editors: input.editors,
+        });
+        const custom = await loadSectionCustomFieldHistory(db, {
+          employeeId: input.employeeId,
+          sectionId: 3,
+          sectionName: "Domain Details",
+          from: input.from,
+          toExclusive: input.toExclusive,
+          editors: input.editors,
+        });
+        return mergeEventsByStampEditor(base, custom);
+      })(),
     );
   }
   if (!sectionFilter || sectionFilter === "Current Employment Details") {
@@ -287,6 +388,7 @@ export async function loadEmployeeHistoryChanges(
   const employeeId = employeeIdSchema.parse(input.employeeId);
   const pageNumber = Math.max(1, input.pageNumber ?? 1);
   const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 30));
+  const fields = normalizeFieldFilter(input.fields);
   const section = resolveHistorySectionName(
     input.section,
     input.type === "Future"
@@ -306,12 +408,15 @@ export async function loadEmployeeHistoryChanges(
       db,
       pendingRows.map((row) => row.CreatedBy).filter((id): id is number => id != null),
     );
-    const events = await loadPendingHistory(db, {
-      employerId,
-      employeeId,
-      section,
-      editors,
-    });
+    const events = filterEventsByFields(
+      await loadPendingHistory(db, {
+        employerId,
+        employeeId,
+        section,
+        editors,
+      }),
+      fields,
+    );
     return mergeSortPage(events, pageNumber, pageSize);
   }
 
@@ -332,7 +437,10 @@ export async function loadEmployeeHistoryChanges(
       db,
       futureEditors.map((row) => row.UpdatedBy).filter((id): id is number => id != null),
     );
-    const events = await loadFutureHistory(db, { employeeId, editors });
+    const events = filterEventsByFields(
+      await loadFutureHistory(db, { employerId, employeeId, editors }),
+      fields,
+    );
     const futureOnly = events
       .map((event) => ({
         ...event,
@@ -353,14 +461,17 @@ export async function loadEmployeeHistoryChanges(
     sectionFilter: section,
   });
   const editors = await loadHistoryEditors(db, editorIds);
-  const events = await loadPastEvents(db, {
-    employerId,
-    employeeId,
-    section,
-    from: window.from,
-    toExclusive: window.toExclusive,
-    editors,
-  });
+  const events = filterEventsByFields(
+    await loadPastEvents(db, {
+      employerId,
+      employeeId,
+      section,
+      from: window.from,
+      toExclusive: window.toExclusive,
+      editors,
+    }),
+    fields,
+  );
   return mergeSortPage(events, pageNumber, pageSize);
 }
 
@@ -369,4 +480,40 @@ export function listHistorySectionOptions(): Array<{ name: string; label: string
     name: section.name,
     label: section.label,
   }));
+}
+
+export async function listHistoryFieldOptions(
+  db: HrmsDb,
+  input: {
+    employerId: number;
+    employeeId: number;
+    section: string;
+  },
+): Promise<Array<{ value: string; label: string }>> {
+  const employerId = parseEmployerId(input.employerId);
+  const employeeId = employeeIdSchema.parse(input.employeeId);
+  const section = resolveHistorySectionName(input.section);
+  const sectionId = sectionIdForName(section);
+  if (sectionId == null) {
+    return [];
+  }
+  const countryId = await loadEmployeeCountryId(db, employeeId);
+  const catalogue = await loadHistoryCatalogue(db, {
+    employerId,
+    countryId,
+    sectionIds: [sectionId],
+  });
+  const fields = catalogue.get(sectionId) ?? [];
+  const seen = new Set<string>();
+  const options: Array<{ value: string; label: string }> = [];
+  for (const field of fields) {
+    const label = field.displayText || field.fieldName;
+    const key = label.toLowerCase();
+    if (!label || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    options.push({ value: label, label });
+  }
+  return options;
 }
