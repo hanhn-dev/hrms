@@ -11,6 +11,7 @@ import {
 import {
   diffQueryRows,
   formatCompareValue,
+  ignoreColumnsMasterState,
   isDefaultIgnoredColumn,
   type ComparedStatement,
   type CompareTableQueryResult,
@@ -262,6 +263,7 @@ function QuerySection({
   onMatch: (columns: string[]) => void;
 }): React.JSX.Element {
   const allColumns = columnNames(statement);
+  const ignoreMaster = ignoreColumnsMasterState(allColumns, ignored);
   const diff = diffQueryRows(statement.leftRows, statement.rightRows, {
         ignoreColumns: ignored,
         matchColumns: matched,
@@ -331,8 +333,17 @@ function QuerySection({
               <Typography.Text type="secondary">
                 Ignore columns. Checked columns are left out of the diff. Id columns start checked.
               </Typography.Text>
+              <Checkbox
+                checked={ignoreMaster.checked}
+                indeterminate={ignoreMaster.indeterminate}
+                onChange={(event) => {
+                  onIgnore(event.target.checked ? [...allColumns] : []);
+                }}
+              >
+                Ignore all
+              </Checkbox>
               <Checkbox.Group
-                className="flex flex-wrap gap-x-3"
+                className="!grid w-full grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-3 gap-y-1"
                 options={allColumns.map((column) => ({ label: column, value: column }))}
                 value={ignored}
                 onChange={(values) => {

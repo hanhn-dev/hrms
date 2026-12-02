@@ -44,6 +44,22 @@ export function isDefaultIgnoredColumn(name: string): boolean {
   return name.endsWith("ID") || name.endsWith("Id");
 }
 
+/** Master checkbox state for the ignore-columns group. */
+export function ignoreColumnsMasterState(
+  allColumns: readonly string[],
+  ignored: readonly string[],
+): { checked: boolean; indeterminate: boolean } {
+  if (allColumns.length === 0) {
+    return { checked: false, indeterminate: false };
+  }
+  const ignoredSet = new Set(ignored);
+  const ignoredCount = allColumns.filter((column) => ignoredSet.has(column)).length;
+  return {
+    checked: ignoredCount === allColumns.length,
+    indeterminate: ignoredCount > 0 && ignoredCount < allColumns.length,
+  };
+}
+
 export function splitCapturedScript(script: string): string[] {
   if (typeof script !== "string" || script.trim() === "") {
     return [];

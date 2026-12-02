@@ -3,6 +3,7 @@ import { describe, it } from "vitest";
 import {
   diffQueryRows,
   formatCompareValue,
+  ignoreColumnsMasterState,
   isDefaultIgnoredColumn,
   resolveComparePair,
   splitCapturedScript,
@@ -23,6 +24,36 @@ describe("splitCapturedScript", () => {
 
   it("keeps a single statement", () => {
     assert.deepEqual(splitCapturedScript("SELECT 1"), ["SELECT 1"]);
+  });
+});
+
+describe("ignoreColumnsMasterState", () => {
+  it("is unchecked when nothing is ignored", () => {
+    assert.deepEqual(ignoreColumnsMasterState(["A", "B"], []), {
+      checked: false,
+      indeterminate: false,
+    });
+  });
+
+  it("is indeterminate when some columns are ignored", () => {
+    assert.deepEqual(ignoreColumnsMasterState(["A", "B", "C"], ["B"]), {
+      checked: false,
+      indeterminate: true,
+    });
+  });
+
+  it("is checked when every column is ignored", () => {
+    assert.deepEqual(ignoreColumnsMasterState(["A", "B"], ["B", "A"]), {
+      checked: true,
+      indeterminate: false,
+    });
+  });
+
+  it("is unchecked for an empty column list", () => {
+    assert.deepEqual(ignoreColumnsMasterState([], ["A"]), {
+      checked: false,
+      indeterminate: false,
+    });
   });
 });
 
