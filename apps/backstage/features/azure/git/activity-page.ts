@@ -1,4 +1,4 @@
-import type { GitCommitSummary } from "@hrms/azure-devops";
+import type { GitCommitSummary, TeamMember } from "@hrms/azure-devops";
 
 export function appendBy<T>(
   current: readonly T[],
@@ -13,6 +13,18 @@ export function appendBy<T>(
     merged.set(key(value), value);
   }
   return [...merged.values()];
+}
+
+/** Resolves a git commit author name to an ADO creator id (null when nobody matches). */
+export function resolveCreatorId(
+  authors: readonly TeamMember[],
+  authorName: string | null,
+): string | null {
+  if (authorName === null) {
+    return null;
+  }
+  const key = authorName.trim().toLowerCase();
+  return authors.find((member) => member.displayName.trim().toLowerCase() === key)?.id ?? null;
 }
 
 export function mergeCommitPages(

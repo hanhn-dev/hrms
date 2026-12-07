@@ -196,7 +196,7 @@ export async function getOracleStoredProcedureScript(
 
   try {
     await ensureOracleObjectExists(connection, request.schema, request.name, 'storedProcedure');
-    return loadOracleRoutineInsight(connection, request, 'storedProcedure');
+    return await loadOracleRoutineInsight(connection, request, 'storedProcedure');
   } finally {
     await connection.close().catch(() => undefined);
   }
@@ -210,7 +210,7 @@ export async function getOracleStoredProcedureDependencies(
 
   try {
     await ensureOracleObjectExists(connection, request.schema, request.name, 'storedProcedure');
-    return loadOracleRoutineInsight(connection, request, 'storedProcedure');
+    return await loadOracleRoutineInsight(connection, request, 'storedProcedure');
   } finally {
     await connection.close().catch(() => undefined);
   }

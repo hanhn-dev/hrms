@@ -13,6 +13,7 @@ import type {
   TeamMember,
 } from "@hrms/azure-devops";
 import { AuthorActivityModal } from "@/features/azure/git/author-activity-modal";
+import { resolveCreatorId } from "@/features/azure/git/activity-page";
 import { CommitDetailDrawer } from "@/features/azure/git/commit-detail-drawer";
 import { buildGitCommitUrl, buildGitPullRequestUrl, buildGitWorkItemUrl } from "@/features/azure/git/git-links";
 import { GitPathSearch } from "@/features/azure/git/git-path-search";
@@ -315,10 +316,7 @@ export function HistoryPanel({
     }
   }
 
-  const creatorId =
-    activityAuthor === null
-      ? null
-      : (authors.find((member) => member.displayName === activityAuthor)?.id ?? null);
+  const creatorId = resolveCreatorId(authors, activityAuthor);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">

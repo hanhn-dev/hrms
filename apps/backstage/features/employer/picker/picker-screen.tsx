@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BackToMainButton } from "@/features/employer/picker/back-to-main-button";
 import { DbsEntryButton } from "@/features/employer/picker/dbs-entry-button";
 import {
   PickerEmployersSlot,
@@ -33,6 +34,7 @@ export async function EmployerPickerScreen({
           title="Select employer"
           extra={
             <div className="flex items-center gap-3">
+              <BackToMainButton />
               <DbsEntryButton />
               <Text type="secondary">{userName}</Text>
               <EnvironmentSelect environment={environment} environments={environments} />

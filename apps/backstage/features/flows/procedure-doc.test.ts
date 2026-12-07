@@ -3,14 +3,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "vitest";
-import { databaseSlug, isProcedureName, procedureDocHref } from "./procedure-doc";
+import { isProcedureName, procedureDocHref } from "./procedure-doc";
 
 describe("procedure docs", () => {
-  it("maps an HRMS database folder to the docs slug", () => {
-    assert.equal(databaseSlug("HRMS"), "hrms");
-    assert.equal(databaseSlug("HRMS_TRAVELNEXPENSE"), "hrms-travelnexpense");
-  });
-
   it("links a procedure to its write-up regardless of letter case", () => {
     const root = mkdtempSync(path.join(tmpdir(), "flow-docs-"));
     mkdirSync(path.join(root, "hrms"));

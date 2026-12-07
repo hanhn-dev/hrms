@@ -31,7 +31,7 @@ import {
 import { readBranchDefaults, writeBranchDefaults } from "@/features/azure/git/branch-defaults-store";
 import type { GitTraceCatalog } from "@/features/azure/git/catalog";
 import type { DatabaseModuleScript } from "@/features/azure/git/script-object";
-import { loadAzurePeopleRoster } from "@/features/azure/people/queries";
+import { loadGitPeopleRoster } from "@/features/azure/people/queries";
 import { requireFeature } from "@/shared/auth";
 import { getAzureDevOpsClient } from "@/shared/azure";
 import { getHrmsDb } from "@/shared/db";
@@ -46,7 +46,7 @@ export async function loadGitCatalog(): Promise<GitTraceCatalog> {
   const client = await azureClient();
   const [repositories, authors] = await Promise.all([
     listGitRepositories(client),
-    loadAzurePeopleRoster(),
+    loadGitPeopleRoster(),
   ]);
   return {
     organizationUrl: client.config.orgUrl,

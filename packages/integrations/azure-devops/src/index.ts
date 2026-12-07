@@ -119,6 +119,7 @@ export {
 	searchPullRequests,
 } from './pull-request-search.js';
 export {
+	listAllProjectTeamMembers,
 	listAreaModules,
 	listProjectMembers,
 	listProjectTeams,

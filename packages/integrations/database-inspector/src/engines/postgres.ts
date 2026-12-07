@@ -194,7 +194,7 @@ export async function getPostgresStoredProcedureScript(
 
   try {
     await ensurePostgresObjectExists(client, request.schema, request.name, 'storedProcedure');
-    return loadPostgresRoutineInsight(client, request);
+    return await loadPostgresRoutineInsight(client, request);
   } finally {
     await client.end().catch(() => undefined);
   }
@@ -209,7 +209,7 @@ export async function getPostgresStoredProcedureDependencies(
 
   try {
     await ensurePostgresObjectExists(client, request.schema, request.name, 'storedProcedure');
-    return loadPostgresRoutineInsight(client, request);
+    return await loadPostgresRoutineInsight(client, request);
   } finally {
     await client.end().catch(() => undefined);
   }

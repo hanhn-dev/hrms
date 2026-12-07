@@ -287,7 +287,7 @@ export async function getSqlServerStoredProcedureScript(
 
   try {
     await ensureSqlServerObjectExists(pool, request.schema, request.name, 'storedProcedure');
-    return loadSqlServerRoutineInsight(pool, request, 'storedProcedure');
+    return await loadSqlServerRoutineInsight(pool, request, 'storedProcedure');
   } finally {
     await pool.close().catch(() => undefined);
   }
@@ -301,7 +301,7 @@ export async function getSqlServerStoredProcedureDependencies(
 
   try {
     await ensureSqlServerObjectExists(pool, request.schema, request.name, 'storedProcedure');
-    return loadSqlServerRoutineInsight(pool, request, 'storedProcedure');
+    return await loadSqlServerRoutineInsight(pool, request, 'storedProcedure');
   } finally {
     await pool.close().catch(() => undefined);
   }

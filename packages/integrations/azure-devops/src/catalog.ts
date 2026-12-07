@@ -129,6 +129,28 @@ export async function listTeamMembers(
   return [...byId.values()].sort((left, right) => left.displayName.localeCompare(right.displayName));
 }
 
+/**
+ * Lists team members across every team in the project (union of
+ * `listTeamMembers` per team). Ids stay in the classic IdentityRef namespace
+ * that `getPullRequests` expects as `creatorId` — unlike Graph `originId` /
+ * `descriptor` from `listProjectMembers`, which silently match zero PRs.
+ * A single failing team is skipped so one bad team cannot empty the roster.
+ */
+export async function listAllProjectTeamMembers(client: AzureDevOpsClient): Promise<TeamMember[]> {
+	const teams = await listProjectTeams(client);
+	const settled = await Promise.allSettled(teams.map((team) => listTeamMembers(client, team.name)));
+	const byId = new Map<string, TeamMember>();
+	for (const result of settled) {
+		if (result.status !== 'fulfilled') {
+			continue;
+		}
+		for (const member of result.value) {
+			byId.set(member.id, member);
+		}
+	}
+	return [...byId.values()].sort((left, right) => left.displayName.localeCompare(right.displayName));
+}
+
 type GraphDescriptorResponse = {
   value?: string;
 };

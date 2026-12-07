@@ -42,6 +42,7 @@ const mockGitApi = {
   getFileDiffs: vi.fn(),
   getPullRequestQuery: vi.fn(),
   getPullRequests: vi.fn(),
+  getPullRequestsByProject: vi.fn(),
 };
 
 const mockClient = {
@@ -358,7 +359,7 @@ describe('git trace', () => {
     ]);
   });
 
-  it('lists pull requests and commits for one author in the repository', async () => {
+  it('lists pull requests across repositories and commits for one author', async () => {
     mockGitApi.getCommits.mockResolvedValue([
       {
         commitId: BASE_COMMIT,
@@ -366,12 +367,20 @@ describe('git trace', () => {
         author: { name: 'Ada Lovelace', date: new Date('2026-10-01T08:30:00Z') },
       },
     ]);
-    mockGitApi.getPullRequests.mockResolvedValue([
+    mockGitApi.getPullRequestsByProject.mockResolvedValue([
       {
         pullRequestId: 12,
         title: 'Leave balance',
         status: PullRequestStatus.Completed,
         creationDate: new Date('2026-10-02T00:00:00Z'),
+        repository: { id: 'repo-b', name: 'HRMS DB' },
+      },
+      {
+        pullRequestId: 12,
+        title: 'Second repo PR with same id',
+        status: PullRequestStatus.Active,
+        creationDate: new Date('2026-10-03T00:00:00Z'),
+        repository: { id: 'repo-a', name: 'HRMS' },
       },
       { title: 'Missing id' },
     ]);
@@ -383,10 +392,9 @@ describe('git trace', () => {
       creatorId: 'ada-id',
     });
 
-    expect(mockGitApi.getPullRequests).toHaveBeenCalledWith(
-      'repo-a',
-      { creatorId: 'ada-id', status: PullRequestStatus.All },
+    expect(mockGitApi.getPullRequestsByProject).toHaveBeenCalledWith(
       'Sample Project',
+      { creatorId: 'ada-id', status: PullRequestStatus.All },
       undefined,
       0,
       50,
@@ -394,9 +402,19 @@ describe('git trace', () => {
     expect(activity.pullRequests).toEqual([
       {
         id: 12,
+        title: 'Second repo PR with same id',
+        status: 'Active',
+        createdAt: '2026-10-03T00:00:00.000Z',
+        repositoryId: 'repo-a',
+        repositoryName: 'HRMS',
+      },
+      {
+        id: 12,
         title: 'Leave balance',
         status: 'Completed',
         createdAt: '2026-10-02T00:00:00.000Z',
+        repositoryId: 'repo-b',
+        repositoryName: 'HRMS DB',
       },
     ]);
     expect(activity.commits).toHaveLength(1);

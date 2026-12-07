@@ -103,7 +103,11 @@ export function AuthorActivityModal({
       setActivity({
         ...next,
         commits: appendBy(activity.commits, next.commits, (commit) => commit.commitId),
-        pullRequests: appendBy(activity.pullRequests, next.pullRequests, (pullRequest) => pullRequest.id),
+        pullRequests: appendBy(
+          activity.pullRequests,
+          next.pullRequests,
+          (pullRequest) => `${pullRequest.repositoryId ?? ''}:${pullRequest.id}`,
+        ),
       });
     } catch (loadError) {
       rethrowRedirect(loadError);
@@ -129,20 +133,20 @@ export function AuthorActivityModal({
           are listed below.
         </p>
       ) : null}
-      <Text>Pull requests in {repositoryName}</Text>
+      <Text>Pull requests in all repositories</Text>
       <Table<GitAuthorPullRequest>
         className="mt-2 mb-4"
         columns={[
           {
             title: "PR",
             dataIndex: "id",
-            width: 90,
-            render: (id: number) => (
+            width: 70,
+            render: (id: number, record: GitAuthorPullRequest) => (
               <a
                 href={buildGitPullRequestUrl({
                   organizationUrl,
                   project,
-                  repositoryName,
+                  repositoryName: record.repositoryName ?? repositoryName,
                   pullRequestId: id,
                 })}
                 rel="noreferrer"
@@ -151,6 +155,12 @@ export function AuthorActivityModal({
                 {id}
               </a>
             ),
+          },
+          {
+            title: "Repository",
+            dataIndex: "repositoryName",
+            width: 140,
+            render: (value: string | null) => value ?? "—",
           },
           { title: "Title", dataIndex: "title" },
           {
@@ -170,11 +180,11 @@ export function AuthorActivityModal({
         loading={loading}
         locale={{ emptyText: loading ? "Loading…" : "No pull requests." }}
         pagination={false}
-        rowKey="id"
+        rowKey={(record) => `${record.repositoryId ?? ''}:${record.id}`}
         scroll={{ y: 220 }}
         size="small"
       />
-      <Text>Commits on {branch || "this branch"}</Text>
+      <Text>Commits on {branch || "this branch"} in {repositoryName}</Text>
       <Table<GitCommitSummary>
         className="mt-2"
         columns={[

@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  listAllProjectTeamMembers,
   listTeamMembers,
   searchIdentities,
   type TeamMember,
@@ -24,6 +25,21 @@ export async function loadAzurePeopleRoster(team?: string): Promise<TeamMember[]
   const azureTeam = team?.trim() || client.config.team?.trim() || DEFAULT_BOARD_TEAM;
   const boardMembers = await listTeamMembers(client, azureTeam).catch((): TeamMember[] => []);
   return mergeTeamMembers(boardMembers, localProgressTeamMembers());
+}
+
+/**
+ * Project-wide roster for Git history: every team's members merged with local
+ * progress-team members. Git authors commit under their display name and may
+ * belong to any team, so the board team alone would miss them and their PRs
+ * could not be matched by creator id. Ids stay in the IdentityRef namespace
+ * (not Graph `originId` / `descriptor`), so they are valid `creatorId`
+ * values for git `getPullRequests`.
+ */
+export async function loadGitPeopleRoster(): Promise<TeamMember[]> {
+  await requireFeature("azure");
+  const client = getAzureDevOpsClient();
+  const allMembers = await listAllProjectTeamMembers(client).catch((): TeamMember[] => []);
+  return mergeTeamMembers(allMembers, localProgressTeamMembers());
 }
 
 /**

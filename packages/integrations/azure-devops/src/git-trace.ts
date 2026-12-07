@@ -61,6 +61,8 @@ export interface GitAuthorPullRequest {
   readonly title: string;
   readonly status: string;
   readonly createdAt: string | null;
+  readonly repositoryId: string | null;
+  readonly repositoryName: string | null;
 }
 
 export interface GitAuthorActivity {
@@ -164,6 +166,7 @@ export interface ReadGitFilePairInput {
 }
 
 export interface ListGitAuthorActivityInput {
+  /** Repository for commits. Pull requests span every repository in the project. */
   readonly repositoryId: string;
   readonly authorName: string;
   readonly branch: string;
@@ -473,10 +476,9 @@ export async function listGitAuthorActivity(
 
   const gitApi = await client.getGitApi();
   const rows = await withAzureDevOpsTimeout(
-    gitApi.getPullRequests(
-      repositoryId,
-      { creatorId, status: PullRequestStatus.All },
+    gitApi.getPullRequestsByProject(
       client.config.project,
+      { creatorId, status: PullRequestStatus.All },
       undefined,
       skip,
       top,
@@ -816,6 +818,8 @@ function mapAuthorPullRequest(pullRequest: GitPullRequest): GitAuthorPullRequest
     title: ref.title ?? `Pull request ${ref.id}`,
     status: pullRequestStatusLabel(pullRequest.status),
     createdAt: toIso(pullRequest.creationDate),
+    repositoryId: pullRequest.repository?.id?.trim() || null,
+    repositoryName: pullRequest.repository?.name?.trim() || null,
   };
 }
 

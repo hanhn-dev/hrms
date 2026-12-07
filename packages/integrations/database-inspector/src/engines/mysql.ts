@@ -176,7 +176,7 @@ export async function getMySqlStoredProcedureScript(
 
   try {
     await ensureMySqlObjectExists(connection, request.schema, request.name, 'storedProcedure');
-    return loadMySqlRoutineInsight(connection, request);
+    return await loadMySqlRoutineInsight(connection, request);
   } finally {
     await connection.end().catch(() => undefined);
   }
@@ -190,7 +190,7 @@ export async function getMySqlStoredProcedureDependencies(
 
   try {
     await ensureMySqlObjectExists(connection, request.schema, request.name, 'storedProcedure');
-    return loadMySqlRoutineInsight(connection, request);
+    return await loadMySqlRoutineInsight(connection, request);
   } finally {
     await connection.end().catch(() => undefined);
   }

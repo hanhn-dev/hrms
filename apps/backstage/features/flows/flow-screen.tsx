@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import type { ScriptObjectKind } from "@hrms/db";
+import { loadMentionKinds, ObjectDialog, scriptKindMap, SqlHighlight } from "@/features/docs/object-panel";
+import { scriptObjectRefs } from "@/features/employer/inspector/script-sql";
 import { Mermaid } from "@/lib/mermaid-diagram";
 import { getSetting, migrateLocalSetting } from "@/shared/client-db";
 import { retargetTrail, TrailLink, useTrailLabel } from "@/shared/navigation";
 import { HighlightMatch } from "@/shared/ui";
 import { CHECKOUTS } from "./checkout-copy";
+import { databaseSlug } from "./database-slug";
 import { EDITOR_SETTING, readEditor } from "./editor-preference";
 import { FlowCanvas } from "./flow-canvas";
 import { REPO_IDS, type FlowNode } from "./model";
@@ -22,6 +26,11 @@ type FeatureHit = {
 
 type FeatureView = FeatureHit & {
   charts: string[];
+};
+
+type ScriptObject = {
+  schema: string;
+  name: string;
 };
 
 type ProcedureReading = {
@@ -366,7 +375,34 @@ function ProcedureReader(props: {
   reading: ProcedureReading | null;
   error: string | null;
 }): React.JSX.Element | null {
+  const script = props.reading?.script ?? null;
+  const [kinds, setKinds] = useState<Record<string, ScriptObjectKind>>({});
+  const [stack, setStack] = useState<ScriptObject[]>([]);
+  const [seenScript, setSeenScript] = useState(script);
+  if (seenScript !== script) {
+    setSeenScript(script);
+    setKinds({});
+    setStack([]);
+  }
+
+  useEffect(() => {
+    if (!script) return;
+    const refs = scriptObjectRefs(script);
+    if (refs.length === 0) return;
+    const controller = new AbortController();
+    void loadMentionKinds(refs, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setKinds(scriptKindMap(rows));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setKinds({});
+      });
+    return () => controller.abort();
+  }, [script]);
+
   if (!props.node) return null;
+  const openObject = (object: ScriptObject) => setStack((previous) => [...previous, object]);
+  const openedObject = stack.at(-1) ?? null;
   return (
     <section className="rounded-md border border-slate-200 p-4 dark:border-slate-700">
       <h2 className="break-all text-lg font-semibold">{props.node.label}</h2>
@@ -391,12 +427,22 @@ function ProcedureReader(props: {
       {props.reading?.scriptFrom === "database" ? (
         <p className="mt-3 text-sm text-slate-500">Script from the database.</p>
       ) : null}
-      {props.reading?.script ? (
-        <pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-md bg-slate-950 p-4 text-xs leading-5 text-slate-100">
-          {props.reading.script}
-        </pre>
+      {script ? (
+        <div className="mt-3 flex max-h-[32rem] flex-col overflow-hidden rounded-md border border-slate-200 dark:border-slate-700">
+          <SqlHighlight kinds={kinds} sql={script} onOpenObject={openObject} />
+        </div>
       ) : !props.error && !props.reading ? (
         <p className="mt-3 text-sm text-slate-500">Reading the procedure from the database…</p>
+      ) : null}
+      {openedObject ? (
+        <ObjectDialog
+          database={databaseSlug(props.node.detail)}
+          object={openedObject}
+          showBack={stack.length > 1}
+          onBack={() => setStack((previous) => previous.slice(0, -1))}
+          onClose={() => setStack([])}
+          onOpen={openObject}
+        />
       ) : null}
     </section>
   );
