@@ -4,6 +4,7 @@ import { DbsEntryButton } from "@/features/employer/picker/dbs-entry-button";
 import {
   PickerEmployersSlot,
   PickerHealthSlot,
+  PickerOverviewSlot,
 } from "@/features/employer/picker/picker-slots";
 import { getSelectedEnvironment } from "@/shared/db";
 import { listConfiguredEnvironments } from "@/shared/db/environments";
@@ -28,12 +29,35 @@ export async function EmployerPickerScreen({
   const environments = listConfiguredEnvironments();
 
   return (
-    <div className="h-screen overflow-y-auto">
-      <div className="mx-auto max-w-5xl p-6">
+    <div className="h-screen overflow-y-auto lg:overflow-hidden">
+      <div className="mx-auto flex min-h-full max-w-[1680px] flex-col p-6 lg:h-full lg:min-h-0">
         <PageHeader
-          title="Select employer"
+          title="HRMS overview"
+          notes={[
+            {
+              id: "modules-features",
+              type: "info",
+              title: "How modules and features are counted",
+              description:
+                "A module is an active row in THrmsModules. A feature is a leaf screen of the template menu (employer 0) linked to a module in TModuleMenuMapping. A feature linked to two modules counts once in the total and in each module row. Screens not linked to any active module are counted separately.",
+            },
+            {
+              id: "adoption",
+              type: "info",
+              title: "How adoption is counted",
+              description:
+                "An active employer has a module when its root employer has an active TEmployerModule row for it, the same rule the HRMS menu uses. Employee status comes from TEmployee.IsActive: Y is active, P is pending creation, anything else is inactive.",
+            },
+          ]}
           extra={
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Suspense
+                fallback={
+                  <span className="inline-block h-6 w-32 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                }
+              >
+                <PickerHealthSlot environment={environment} />
+              </Suspense>
               <BackToMainButton />
               <DbsEntryButton />
               <Text type="secondary">{userName}</Text>
@@ -42,12 +66,18 @@ export async function EmployerPickerScreen({
             </div>
           }
         />
-        <Suspense fallback={<SectionFallback title="Database" />}>
-          <PickerHealthSlot environment={environment} />
-        </Suspense>
-        <Suspense fallback={<SectionFallback title="Employers" />}>
-          <PickerEmployersSlot page={page} pageSize={pageSize} search={search} />
-        </Suspense>
+        <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
+          <aside className="h-[32rem] shrink-0 lg:h-full lg:w-[340px]">
+            <Suspense fallback={<SectionFallback title="Employers" />}>
+              <PickerEmployersSlot page={page} pageSize={pageSize} search={search} />
+            </Suspense>
+          </aside>
+          <main className="min-w-0 flex-1 lg:overflow-y-auto lg:pr-2">
+            <Suspense fallback={<SectionFallback title="HRMS overview" />}>
+              <PickerOverviewSlot environment={environment} />
+            </Suspense>
+          </main>
+        </div>
       </div>
     </div>
   );

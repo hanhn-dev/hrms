@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { WarningOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
@@ -20,16 +20,22 @@ import {
 import {
   CUSTOMER_SETTING_CATEGORIES,
   CUSTOMER_SETTING_FIELD_BY_KEY,
+  notMirroredForCategory,
   settingValuesEqual,
   type CustomerSettingCategoryId,
   type CustomerSettingField,
   type CustomerSettingUiValue,
+  type NotMirroredCustomerSetting,
 } from "@/features/employer/settings/catalog";
 import {
   missingColumnHeading,
   missingColumnLine,
   type MissingCustomerSettingColumn,
 } from "@/features/employer/settings/missing-columns";
+import {
+  notMirroredHeading,
+  notMirroredLine,
+} from "@/features/employer/settings/not-mirrored";
 import {
   commitUpdateCustomerSettings,
   previewUpdateCustomerSettings,
@@ -166,6 +172,7 @@ export function CustomerSettingsPanel({
             children:
               item.id === categoryId ? (
                 <div className="flex flex-col gap-6">
+                  <NotMirroredHint settings={notMirroredForCategory(item.id)} />
                   {groups.map((group) => (
                     <section key={group.label}>
                       <Typography.Title className="!mb-3" level={5}>
@@ -298,6 +305,44 @@ function MissingColumnsHint({
         tabIndex={0}
         style={{ color: token.colorWarning }}
       />
+    </Tooltip>
+  );
+}
+
+function NotMirroredHint({
+  settings,
+}: {
+  settings: readonly NotMirroredCustomerSetting[];
+}): React.JSX.Element | null {
+  const heading = notMirroredHeading(settings);
+  if (!heading) {
+    return null;
+  }
+
+  return (
+    <Tooltip
+      placement="bottomLeft"
+      trigger={["hover", "focus"]}
+      styles={{
+        root: { maxWidth: 440 },
+        container: {
+          maxWidth: 440,
+          maxHeight: "min(240px, 40vh)",
+          overflowY: "auto",
+        },
+      }}
+      title={
+        <ul className="m-0 list-disc pl-4">
+          {settings.map((setting) => (
+            <li key={setting.key}>{notMirroredLine(setting)}</li>
+          ))}
+        </ul>
+      }
+    >
+      <Typography.Text className="cursor-help self-start" tabIndex={0} type="secondary">
+        <InfoCircleOutlined className="mr-1" />
+        {heading}
+      </Typography.Text>
     </Tooltip>
   );
 }

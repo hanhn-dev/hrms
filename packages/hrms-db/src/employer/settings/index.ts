@@ -9,6 +9,9 @@ export {
   CUSTOMER_SETTING_CATEGORY_IDS,
   CUSTOMER_SETTING_FIELDS,
   CUSTOMER_SETTING_FIELD_BY_KEY,
+  CUSTOMER_SETTING_TABS_NOT_MIRRORED,
+  CUSTOMER_SETTINGS_BACKSTAGE_ONLY,
+  CUSTOMER_SETTINGS_NOT_MIRRORED,
   compactJsonSetting,
   decodeSettingValue,
   diffCustomerSettingPatch,
@@ -17,6 +20,7 @@ export {
   formatPreviewValue,
   getCustomerSettingCategory,
   isCustomerSettingCategoryId,
+  notMirroredForCategory,
   parseCategoryPatch,
   requireSettingField,
   settingValuesEqual,
@@ -28,6 +32,8 @@ export {
   type CustomerSettingTable,
   type CustomerSettingUiValue,
   type CustomerSettingValueType,
+  type NotMirroredCustomerSetting,
+  type NotMirroredCustomerSettingTab,
 } from "./catalog";
 export {
   getCustomerSettings,

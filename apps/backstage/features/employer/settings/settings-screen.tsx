@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { Card } from "antd";
+import { CUSTOMER_SETTING_TABS_NOT_MIRRORED } from "@/features/employer/settings/catalog";
+import { notMirroredTabsDescription } from "@/features/employer/settings/not-mirrored";
 import {
   CustomerSettingsSlot,
   EmployerIdentitySlot,
@@ -13,6 +15,9 @@ export function EmployerSettingsScreen({
 }: {
   employerId: number;
 }): React.JSX.Element {
+  const hrmsOnlyTabs = notMirroredTabsDescription(
+    CUSTOMER_SETTING_TABS_NOT_MIRRORED,
+  );
   return (
     <>
       <PageHelp
@@ -39,6 +44,16 @@ export function EmployerSettingsScreen({
             description:
               "Troubleshooter does not run LMS global rating scale, MMT key copy, or travel-config copy-from-master after save.",
           },
+          ...(hrmsOnlyTabs
+            ? [
+                {
+                  id: "hrms-only-tabs",
+                  type: "info" as const,
+                  title: "Some HRMS tabs are not mirrored here",
+                  description: hrmsOnlyTabs,
+                },
+              ]
+            : []),
         ]}
       />
       <Suspense fallback={<SectionFallback title="Employer settings" />}>

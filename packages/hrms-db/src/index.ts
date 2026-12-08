@@ -163,11 +163,16 @@ export {
 
 export {
   getDatabaseHealth,
+  getModuleFeatureSummary,
+  getTenantTotals,
   listEmployers,
   searchEmployers,
   type EmployerListItem,
   type EmployerListPage,
   type EmployerLookup,
+  type ModuleFeatureRow,
+  type ModuleFeatureSummary,
+  type TenantTotals,
 } from "./employer/picker";
 export {
   MASTER_DATA_CATALOG,

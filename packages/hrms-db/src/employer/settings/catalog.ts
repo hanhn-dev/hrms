@@ -1,3 +1,13 @@
+export {
+  CUSTOMER_SETTINGS_BACKSTAGE_ONLY,
+  CUSTOMER_SETTINGS_NOT_MIRRORED,
+  CUSTOMER_SETTING_TABS_NOT_MIRRORED,
+  notMirroredForCategory,
+  type BackstageOnlyCustomerSetting,
+  type NotMirroredCustomerSetting,
+  type NotMirroredCustomerSettingTab,
+} from "./not-mirrored.ts";
+
 export const CUSTOMER_SETTING_TABLES = [
   "TCustomerSettings",
   "TTNEEmployerConfiguration",
@@ -28,11 +38,7 @@ export type CustomerSettingCategoryId =
   (typeof CUSTOMER_SETTING_CATEGORY_IDS)[number];
 
 export type CustomerSettingValueType =
-  | "bool"
-  | "text"
-  | "number"
-  | "select"
-  | "json";
+  "bool" | "text" | "number" | "select" | "json";
 
 export type CustomerSettingSelectOption = {
   label: string;
@@ -161,6 +167,12 @@ function tneBool(
   return boolField(key, label, { table: TNE, column, ...extra });
 }
 
+const PROJECT_DETAILS_FORMAT_OPTIONS = [
+  { label: "Name + Code + Region", value: "PCR" },
+  { label: "Name + Code", value: "PC" },
+  { label: "Name + Region", value: "PR" },
+];
+
 const YES_NO_GEO = [
   { label: "Trip ID Based", value: "Trip ID Based" },
   { label: "Entire Day Based", value: "Entire Day Based" },
@@ -168,48 +180,117 @@ const YES_NO_GEO = [
 
 export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
   boolField("IsOffice365LoginEnabled", "Office 365 Login Enabled", {
-    description: "Enabling this will show Office 365 authentication on the Login Page",
+    description:
+      "Enabling this will show Office 365 authentication on the Login Page",
   }),
   textField("AzureSubscriptionKey", "Azure Subscription Key", {
-    description: "Azure Application Object ID for Office 365 Login Authentication",
+    description:
+      "This is Azure Application Object ID for Office 365 Login Authentication",
     secret: true,
   }),
   textField("AzureApplicationClientId", "Azure Application Client ID", {
+    description:
+      "This Azure Application Client ID for Office 365 Login Authentication",
     secret: true,
   }),
   textField("AzureApplicationTenantId", "Azure Application Tenant ID", {
+    description:
+      "This Azure Application Tenant ID for Office 365 Login Authentication",
     secret: true,
   }),
   textField("AzureApplicationClientSecret", "Azure Application Client Secret", {
+    description:
+      "This is Client Secret value for authenticating Office 365 Login",
     secret: true,
   }),
-  boolField("IsEmailLoginEnabled", "Email Login Enabled"),
+  boolField("IsEmailLoginEnabled", "Email Login Enabled", {
+    description:
+      "Enabling this will provide Email Authentication on the Login Page",
+  }),
   boolField("IsCloudOrOnPremises", "Cloud Or OnPremises", { encoding: "yn" }),
-  boolField("IsExternalLogin", "External Login"),
-  textField("ExternalLogin_AppId", "External Login App ID"),
-  textField("ExternalLogin_Authority", "External Login Authority"),
-  textField("ExternalLoginDomains", "External Login Domains"),
-  boolField("IsShowPolicyConsent", "Show Privacy Policy Consent at Login"),
-  boolField("IsForgotPasswordEnabled", "Forgot Password Enabled"),
+  boolField("IsExternalLogin", "External Login", {
+    description: "Enabling this will show Office 365 button for Login",
+  }),
+  textField("ExternalLogin_AppId", "External Login App ID", {
+    description:
+      "This is Azure Application Client ID for Office 365 Login Authentication",
+  }),
+  textField("ExternalLogin_Authority", "External Login Authority", {
+    description:
+      "This is URL which is useful for Office 365 Login Authentication",
+  }),
+  textField("ExternalLoginDomains", "External Login Domains", {
+    description: "This is domain of the Application for Office 365 Login.",
+  }),
+  boolField("IsShowPolicyConsent", "Show Privacy Policy Consent at Login", {
+    description:
+      "Enabling this will show Privacy Policy Consent pop up to New Employee When we Login Mobile App.",
+  }),
+  boolField("IsForgotPasswordEnabled", "Forgot Password Enabled", {
+    description:
+      'Enabling this will provide "Forgot Password" link on Login Page.',
+  }),
 
-  boolField("IsStateMandatoryMyDetails", "State Mandatory My Details"),
-  boolField("IsEmployeeProfileChange", "Employee Profile Change"),
-  boolField("AllowChangingEmploymentNumber", "Employment Number Change"),
-  boolField("IsPassportVisaMandatory", "Keep Passport & Visa Details Mandatory"),
-  boolField("IsGradeEnable", "Enable Grade"),
-  boolField("IsIncludeMiddleName", "Display Employee Middle Name"),
-  boolField("IsCostCenterEnabled", "Show Cost Center"),
+  boolField("IsStateMandatoryMyDetails", "State Mandatory My Details", {
+    description:
+      'Enabling this will show "State" field under Address in Personal Details.',
+  }),
+  boolField("IsEmployeeProfileChange", "Employee Profile Change", {
+    description: "Enabling this will provide Employee profile Changes",
+  }),
+  boolField("AllowChangingEmploymentNumber", "Employment Number Change", {
+    description:
+      'Enabling this will show "Generate Employment Number" option on Create Employee Page.',
+  }),
+  boolField(
+    "IsPassportVisaMandatory",
+    "Keep Passport & Visa Details Mandatory",
+    {
+      description:
+        'Enabling this will make all fields of "Passport & Visa Details" as mandatory.',
+    },
+  ),
+  boolField("IsGradeEnable", "Enable Grade", {
+    description:
+      "Enabling this will show Grade Fields in Designation Master Set up and to show/not show Grade related fields in Home/My Details.",
+  }),
+  boolField("IsIncludeMiddleName", "Display Employee Middle Name", {
+    description:
+      "Enabling this will display Employee's Middle Name in Employee Creation , Employee Summary, Personal Details Pre-Onboarding etc.",
+  }),
+  boolField("IsCostCenterEnabled", "Show Cost Center", {
+    description:
+      'Enabling this will show mandatory "Cost Center" field in Current Employment Details.',
+  }),
   boolField("IsEnableAutoWelcomeEmail", "Initiate Welcome Email", {
+    description:
+      "If Manual, user needs to send welcome email manually through Bell icon notification once we create the new employee. If Auto, welcome email will trigger automatically once we create the new employee",
     trueLabel: "Auto",
     falseLabel: "Manual",
   }),
   numberField(
     "SendRetirementAgeNotfication",
     "Send an email to HR, L1 & L2 Manager before Retirement Age",
+    {
+      description:
+        "User can input number of days before that HR, L1 /L2 Manager can receive Reminder Email before Retirement Age.",
+    },
   ),
   boolField(
     "IsMultiplePayrollAllowed",
     "Allow multiple banks to be used for payroll",
+    {
+      description:
+        "Enabling this will allow employees to register multiple bank accounts and split their payroll across them.When disabled, only a single bank account per employee is supported (default).",
+    },
+  ),
+  boolField(
+    "IsAllowDeactivationFromSearchEmployee",
+    "Allow Employee Deactivation Through Employee Management - Search Employee",
+    {
+      description:
+        "Enabling this will allow employees to be deactivated from Employee Management > Search Employee. The deactivation will be completed without the pending activities validation.",
+    },
   ),
 
   boolField("IsLevelMandatoryDesignation", "Level Mandatory Designation"),
@@ -225,13 +306,31 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
   }),
   textField("baseUrl", "URL link", { table: PAY, column: "BaseUrl" }),
 
-  boolField("ShowChatModule", "Show Chat Module"),
-  boolField("IsShowFeedback", "Show feedback"),
-  boolField("IsShowAttendanceMode", "Show Attendance Mode"),
-  boolField("IsShowManagementDashboard", "Enable Management & Module Dashboard"),
+  boolField("ShowChatModule", "Show Chat Module", {
+    description: "Enabling this will show Chat-bot on each page of HRMS.",
+  }),
+  boolField("IsShowFeedback", "Show feedback", {
+    description: 'Enabling this show "Feedback" icon on each Page of HRMS.',
+  }),
+  boolField("IsShowAttendanceMode", "Show Attendance Mode", {
+    description:
+      'Enabling this will show "Attendance mode" icon on Top Blue Ribbon.',
+  }),
+  boolField(
+    "IsShowManagementDashboard",
+    "Enable Management & Module Dashboard",
+    {
+      description:
+        'Enabling this will show Switch "Home Dashboard / Management Dashboard" beside Work Anniversaries display so that User can toggle between desired Dashboard.',
+    },
+  ),
   boolField(
     "AttendanceModeIconVisible",
     "Show Check-in / Check-out Attendance Mode Icons",
+    {
+      description:
+        "Enabling this will show attendance mode icons on Home Dashboard > My Attendance > Click Expand > Monthly Attendance Calendar.",
+    },
   ),
   numberField(
     "MaxAttemptsToSendFrgPwdEmail",
@@ -242,38 +341,97 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
       "When enabled, a workflow can be saved with an incomplete approval tree.",
   }),
 
-  boolField("IsShowPostAssessment", "Post assessment allowed for single session"),
+  boolField(
+    "IsShowPostAssessment",
+    "Post assessment allowed for single session",
+  ),
   boolField("IsMSTeamEnabled", "Enable Microsoft Teams Integration"),
-  boolField("IsWhatsAppEnabled", "Enable WhatsApp Notification"),
-  boolField("IsShowTrainingSubCategory", "Make Training Sub-Category As Mandatory"),
-  boolField("IsGenerateQRCode", "Generate QR Code"),
+  numberField(
+    "MSTeamsAttendanceThresholdPercent",
+    "MS Teams Attendance Threshold (%)",
+    {
+      description:
+        "Share of an MS Teams classroom training a participant must attend to be marked Present. Applies to trainings created after the change.",
+      min: 0,
+      max: 100,
+      enabledWhen: { key: "IsMSTeamEnabled", value: true },
+    },
+  ),
+  boolField("IsWhatsAppEnabled", "Enable WhatsApp Notification", {
+    description:
+      "Allow system notifications to be sent via WhatsApp Business API.",
+  }),
+  boolField(
+    "IsShowTrainingSubCategory",
+    "Make Training Sub-Category As Mandatory",
+    {
+      description:
+        'Enabling this will allow "Training Sub Category" field on +Add Training Page as Mandatory.',
+    },
+  ),
+  boolField("IsGenerateQRCode", "Generate QR Code", {
+    description:
+      'Enabling this along with Training Permissions to Employee will show "Download QR Code" link option to Employee on Online Training Details Page on Top Right corner. Or Enabling this with No Training Permissions to an employee will not show "Download QR Code" link to an Employee on Online Training Details Page on Top Right corner.',
+  }),
   boolField(
     "IsScreenshotEnable",
     "Enable Screenshot Facility for LMS Content (Mobile App)",
+    {
+      description:
+        "When enabled, participants can take screenshots of LMS related content (Training, Assessment, Feedback, Evaluation etc.) in the Mobile Application. If disabled, screenshots will be blocked in the Mobile Application for LMS related content.",
+    },
   ),
-  textField("TrainingCertificateDocument", "Training Certificate Document"),
-  textField("TrainerCertificateDocument", "Trainer Certificate Document"),
+  textField("TrainingCertificateDocument", "Training Certificate Document", {
+    description:
+      'Providing the key will show "Download Certificate" link to an Employee on Training Details Page.',
+  }),
+  textField("TrainerCertificateDocument", "Trainer Certificate Document", {
+    description:
+      'Providing the key will show "Trainer Download Certificate" link to an Admin/Trainer on Training Details Page.',
+  }),
   numberField("RatingTypeId", "Rating Type Id"),
   numberField("RatingValue", "Rating Value"),
 
-  boolField("IsDonorDetails", "Donor Details"),
+  boolField("IsDonorDetails", "Donor Details", {
+    description:
+      'Enabling this will show "Donar Information Set up" section on create RRS Page, "Donar Details" on My Details Page.',
+  }),
   boolField(
     "IsAddAdditionalCcInOfferLetter",
     "Add Additional CC recipients in offer letter system email",
+    {
+      description:
+        'Enabling this will show "Additional CC Recipients" text field & User can also add external Email addresses. Recruitment > Recruitment Dashboard > candidate milestone > Initiate Offer > click "Send offer Details to Candidate" > Select Manual/Auto > Click Go',
+    },
   ),
   boolField(
     "IsRRSApprovedFromHiringManager",
     "RRS Approval From Hiring Manager",
+    {
+      description:
+        "Enabling this will send updated RRS which is in Approved Status in Hiring Manage queue.",
+    },
   ),
   boolField(
     "IsOLForCandidatePasswordProtected",
     "Recruitment-OL Password Protected",
+    {
+      description:
+        "By enabling this candidate will receive Offer Letter in Email as Password Protected.",
+    },
   ),
-  boolField("IsViewCTCPermissions", "View CTC Permissions"),
+  boolField("IsViewCTCPermissions", "View CTC Permissions", {
+    description:
+      'Enabling this will show "CTC Permission Set up" under Recruitment Management.Based on granted permission to User/s CTC Details will be shown to User.',
+  }),
   boolField("IsUseBudgetApproval", "Use Budget Approval"),
   boolField(
     "IsAutoRRSCreationOnResignation",
     "Auto RRS Creation on Employee Resignation",
+    {
+      description:
+        'Please note that "Replacement Hire" workflow will be considered if this setting is ON.',
+    },
   ),
   boolField("IsRevisedHiring", "Enable Revised Hiring"),
   boolField("IsRevisedOffer", "Enable Revise Offer"),
@@ -294,7 +452,10 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     "Number of On-Hold Reminder to be sent after Expiry",
   ),
 
-  boolField("IsShowShiftRoaster", "Show Shift Roster"),
+  boolField("IsShowShiftRoaster", "Show Shift Roster", {
+    description:
+      "Enabling this will allow user to create Groups , Roster and can see My Roster.",
+  }),
   boolField(
     "UseEmployeeDefaultShiftIfRosterNotAssigned",
     "Assign shift from employee details if roster not assigned",
@@ -309,14 +470,26 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     "Show Geo Tracking Report on Map",
     YES_NO_GEO,
   ),
-  selectField("ReportFilterOn", "Leave Report Date Basis", [
-    { label: "Effective Date", value: "T" },
-    { label: "Posted Date", value: "P" },
-  ]),
-  selectField("AttendanceAdjustmentCriteria", "Attendance Adjustment Criteria", [
-    { label: "Working Days", value: "WorkingDays" },
-    { label: "Present Days", value: "PresentDays" },
-  ]),
+  selectField(
+    "ReportFilterOn",
+    "Leave Report Date Basis",
+    [
+      { label: "Effective Date", value: "T" },
+      { label: "Posted Date", value: "P" },
+    ],
+    {
+      description:
+        "Choose which date should be used to generate leave reports for your organization. This setting applies to all leave reports across the system.",
+    },
+  ),
+  selectField(
+    "AttendanceAdjustmentCriteria",
+    "Attendance Adjustment Criteria",
+    [
+      { label: "Working Days", value: "WorkingDays" },
+      { label: "Present Days", value: "PresentDays" },
+    ],
+  ),
   selectField(
     "AttendanceAdjustmentHoursMode",
     "Attendance Adjustment Hours Mode",
@@ -333,15 +506,16 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     "ConsiderPunchesWithinShiftBracket",
     "Consider Punches Within Shift Time Range",
   ),
-  jsonField(
-    "LeaveAttendanceRiskPolicySettings",
-    "L&A Risk Policy Settings",
-  ),
+  jsonField("LeaveAttendanceRiskPolicySettings", "L&A Risk Policy Settings"),
   boolField("ShowCheckInOutForAutoPresent", "Show Timing For Auto Present"),
   boolField(
     "EnableOpeningBalanceAdjustment",
     "Enable Opening Balance adjustments through Leave Balance Adjustments page",
-    { column: "IsOpeningBalanceAdjustmentEnabled" },
+    {
+      description:
+        "When enabled, allows HR Admins to adjust the core Opening Balance directly from the Leave Balance Adjustment page.",
+      column: "IsOpeningBalanceAdjustmentEnabled",
+    },
   ),
   selectField(
     "weeklySummaryCalculationScope",
@@ -392,24 +566,36 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     { column: "LeaveScope" },
   ),
   boolField("RotationalRoster", "Enable Rotational Roster", {
+    description:
+      "Enabling this will allow user to create and manage rotational shift assignments.",
     column: "IsPatternBasedRosterEnabled",
     enabledWhen: { key: "IsShowShiftRoaster", value: true },
   }),
   boolField(
     "IsShowHalfDayWeeklyOffInRoaster",
     "Enable Half Day Weekly-Offs in Roster",
-    { enabledWhen: { key: "IsShowShiftRoaster", value: true } },
+    {
+      description:
+        "Enabling this will display half day weekly-offs during Create Roster, Manage Roster & Bulk Roster Upload.",
+      enabledWhen: { key: "IsShowShiftRoaster", value: true },
+    },
   ),
   boolField(
     "IsShowHalfDayHolidayInRoaster",
     "Enable Half Day Holiday in Roster",
-    { enabledWhen: { key: "IsShowShiftRoaster", value: true } },
+    {
+      description:
+        "Enabling this will display half day holidays during Create Roster, Manage Roster & Bulk Roster Upload.",
+      enabledWhen: { key: "IsShowShiftRoaster", value: true },
+    },
   ),
-  boolField("AllowLeaveIfPresent", "Apply Leave On Present Day"),
-  boolField("UnfreezePolicy", "Freeze Date Unfreeze Policy"),
+  boolField("UnfreezePolicy", "Freeze Date Unfreeze Policy", {
+    description:
+      "Defines how far back a freeze date can be reversed when reopening previously frozen data.",
+  }),
   boolField(
     "IsLeaveLapseNotificationApplicable",
-    "Send Email Leave Processing Details to Employee(s)",
+    "Send Email Leave Processing Details to Employee(s) (Lapse/Carry Forward/Encashment)",
     { column: "IsLeaveLapseNotificationEnabled" },
   ),
   boolField("displayLogInOutDeviceIcons", "Log In/Out Device Icons", {
@@ -435,7 +621,10 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
   ),
   boolField("ShowWFHIconOnCalendar", "Work From Home (WFH) Icon"),
   boolField("ShowODIconOnCalendar", "On Duty (OD) Icon"),
-  boolField("IsStrictSinglePunchRule", "Is Strict Single Punch Rule"),
+  boolField("IsStrictSinglePunchRule", "Is Strict Single Punch Rule", {
+    description:
+      "When enabled, the Strict Single Punch Rule will be enforced for the entire organization.",
+  }),
   boolField("IsAbsenteeNotificationEnabled", "Absentee Notification Enabled"),
   selectField(
     "AbsenteeNotificationTriggerMethod",
@@ -469,10 +658,18 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     { label: "Breakdown", value: "B" },
   ]),
 
-  selectField("HelpDeskRequestAssign", "Help Desk Request Assign", [
-    { label: "User Defined", value: "User Defined" },
-    { label: "System Defined", value: "System Defined" },
-  ]),
+  selectField(
+    "HelpDeskRequestAssign",
+    "Help Desk Request Assign",
+    [
+      { label: "User Defined", value: "User Defined" },
+      { label: "System Defined", value: "System Defined" },
+    ],
+    {
+      description:
+        '"User Defined" = Choosing this option will trigger Help Desk Request to Activity owners as per selection given by End User. "System Defined" = Choosing this option will automatically trigger Help Desk Request to Activity Owners as per Set up.',
+    },
+  ),
   selectField(
     "MapHelpdeskActivityOwner",
     "Map Activity Owner to HelpDesk Request",
@@ -481,6 +678,10 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
       { label: "At Help Desk category", value: "At Help Desk category" },
       { label: "At Activity Name", value: "At Activity Name" },
     ],
+    {
+      description:
+        "Admin/HR can choose desired option at which Level he wants to Assign Activity owner. At Help Desk Group Level = User will be able to see only Help Desk Group drop-down to Assign Activity Owner. At Help Desk Category Level = User will be able to see Help Desk Group & Help Desk category Dropdowns to Assign Activity Owner. At Activity Name Level = User will be able to see Help Desk Group , Help Desk category, Activity Name drop-down to Assign Activity Owner.",
+    },
   ),
 
   jsonField("TNEConfiguration", "Travel and Expense Configuration"),
@@ -495,21 +696,40 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
   jsonField("WebOtherTNEConfiguration", "Web Expense Other Configuration"),
   jsonField("WebTravelTNEConfiguration", "Field Configuration - Travel"),
   textField("TravelDeskEmail", "Travel Desk Email", {
+    description: "Email address for the travel desk.",
     table: TNE,
     column: "TravelDeskEmail",
   }),
-  tneBool("IsMultipleWorkflow", "IsMultipleWorkflow", "Multiple Workflow"),
+  tneBool("IsMultipleWorkflow", "IsMultipleWorkflow", "Multiple Workflow", {
+    description: "Enable multiple workflow for travel requests.",
+  }),
   numberField("TravelTypeId", "Travel Type Id", {
+    description: "Default or configured travel type identifier.",
     table: TNE,
     column: "TravelTypeId",
   }),
   numberField("ItineraryOptionMaxLimit", "Itinerary Option Max Limit", {
+    description: "Maximum number of itinerary options allowed.",
     table: TNE,
     column: "ItineraryOptionMaxLimit",
   }),
-  tneBool("IsCostEstimationEnable", "CostEstimationEnable", "Travel Cost Estimation"),
-  tneBool("IsAdvanceEnabled", "AdvanceEnabled", "Associated Advance request"),
-  tneBool("IsBillToOption", "BillToOption", "Show bill to pop up"),
+  tneBool(
+    "IsCostEstimationEnable",
+    "CostEstimationEnable",
+    "Travel Cost Estimation",
+    {
+      description:
+        "Enabling this will make Cost estimation stepper active in creating travel request.",
+    },
+  ),
+  tneBool("IsAdvanceEnabled", "AdvanceEnabled", "Associated Advance request", {
+    description:
+      "Enabling this will make Advance stepper active in creating travel request.",
+  }),
+  tneBool("IsBillToOption", "BillToOption", "Show bill to pop up", {
+    description:
+      "Enabling this will display the bill selection pop-up during travel request approval.",
+  }),
   selectField(
     "DefaultBillToOption",
     'Default "Bill to" option',
@@ -519,21 +739,32 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
       { label: "Organization", value: "Organization" },
     ],
     {
+      description:
+        "Selecting the value here will auto-select the default billing entity during travel request approval.",
       table: TNE,
       column: "DefaultBillToOption",
       enabledWhen: { key: "IsBillToOption", value: true },
     },
   ),
-  tneBool("IsTravelReportEnabled", "TravelReportEnabled", "Travel report"),
+  tneBool("IsTravelReportEnabled", "TravelReportEnabled", "Travel report", {
+    description:
+      "Enabling this will show the travel report tab while viewing travel request.",
+  }),
   tneBool(
     "IsTravelReportSubmission",
     "TravelReportSubmission",
     "Show report submission",
+    {
+      description:
+        "Enabling this will allow employees to submit a travel report after marking the request as Travel Complete, while viewing the travel request.",
+    },
   ),
   numberField(
     "TravelReportSubmissionDeadline",
     "Travel Report Submission Deadline (Days after travel end)",
     {
+      description:
+        "Enter the number of days allowed for submitting the travel report after the travel end date.Entering 0 removes any deadline and allows submission indefinitely, and the timer will start when the travel request is marked as Travel Complete.",
       table: TNE,
       column: "TravelReportSubmissionDeadline",
       enabledWhen: { key: "IsTravelReportSubmission", value: true },
@@ -546,19 +777,32 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
       { label: "Date Change Only", value: "DateChangeOnly" },
       { label: "Full Edit Allowed", value: "FullEditAllowed" },
     ],
-    { table: TNE, column: "TravelRescheduleType" },
+    {
+      description:
+        "Select the level of changes allowed when a user reschedules a travel request.",
+      table: TNE,
+      column: "TravelRescheduleType",
+    },
   ),
   tneBool(
     "IsTravelRescheduleAddNewScheduleEnabled",
     "IsTravelRescheduleAddNewScheduleEnabled",
     "Add New Schedule/Accommodation",
-    { enabledWhen: { key: "TravelRescheduleType", value: "FullEditAllowed" } },
+    {
+      description:
+        "Allow users to add additional Schedule/Accommodation while rescheduling a travel request.",
+      enabledWhen: { key: "TravelRescheduleType", value: "FullEditAllowed" },
+    },
   ),
   tneBool(
     "IsTravelRescheduleBookingPreferenceEnabled",
     "IsTravelRescheduleBookingPreferenceEnabled",
     "Booking Preference",
-    { enabledWhen: { key: "TravelRescheduleType", value: "FullEditAllowed" } },
+    {
+      description:
+        "Turn it on to make booking preference selection available while rescheduling a travel request in Full Edit.",
+      enabledWhen: { key: "TravelRescheduleType", value: "FullEditAllowed" },
+    },
   ),
   selectField(
     "TravelRescheduleInitiatorRouting",
@@ -570,54 +814,133 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
         value: "RescheduleApprovalWorkflow",
       },
     ],
-    { table: TNE, column: "TravelRescheduleInitiatorRouting" },
+    {
+      description:
+        "This configuration applies only to rescheduling of approved Travel Requests. When Send to Reschedule Approval Workflow is selected, a Reschedule Approval Workflow must be defined; otherwise, the request will be routed to Travel Desk.",
+      table: TNE,
+      column: "TravelRescheduleInitiatorRouting",
+    },
+  ),
+  selectField(
+    "TravelProjectDetailsFormat",
+    "Project Details Format",
+    PROJECT_DETAILS_FORMAT_OPTIONS,
+    {
+      description:
+        "Select the format used to display project details in travel requests.",
+      table: TNE,
+    },
+  ),
+  tneBool(
+    "IsSecondWorkflowSkipEnabled",
+    "IsSecondWorkflowSkipEnabled",
+    "Direct Booking / Skip Approvals",
+    {
+      description:
+        "When enabled, the first approver can use Direct Booking and higher approvers can use Skip Approvals to send a line straight to the Travel Ticketing Desk.",
+    },
   ),
   tneBool(
     "IsTNEExpensePurposeMandatory",
     "RequestPurposeMandatory",
     "Expense Request Purpose Mandatory",
+    {
+      description:
+        "Enabling this will make expense purpose mandatory while creating Expense request.",
+    },
   ),
   tneBool(
     "IsTNEExpenseApproverCommentMandatory",
     "ApproverCommentMandatory",
     "Expense Line Item Approver Comment Mandatory",
+    {
+      description:
+        "Enabling this will make approval comment mandatory while approving expense request line item.",
+    },
   ),
   tneBool(
     "IsTNEExpenseRejectCommentMandatory",
     "RejectCommentMandatory",
     "Expense Line Item Reject Comment Mandatory",
+    {
+      description:
+        "Enabling this will make reject comment mandatory while rejecting expense request line item.",
+    },
   ),
   tneBool(
     "IsTNESkipAcknowledgmentByAccountant",
     "SkipAcknowledgmentByAccountant",
     "Skip Accountant",
+    {
+      description:
+        "If enabled, the Accountant approval step will be skipped after all levels of approval.",
+    },
   ),
   tneBool("IsTNESkipAmountPaid", "SkipAmountPaid", "Skip Amount Paid", {
+    description:
+      "If enabled, system will directly mark request as Completed without storing Amount Paid status. If disabled, system will store Amount Paid status in backend before marking request as Completed.",
     enabledWhen: { key: "IsTNESkipAcknowledgmentByAccountant", value: true },
   }),
-  numberField("ExpenseDateLimit", "Expense Cut-off Days", {
+  tneBool(
+    "IsExpenseSubmissionWindowEnabled",
+    "IsExpenseSubmissionWindowEnabled",
+    "Submission Window",
+    {
+      description:
+        "Allow employees to submit expenses only during a fixed period each month. For example, from the 1st to the 15th of every month.",
+    },
+  ),
+  tneBool(
+    "IsCurrentMonthExpenseSubmissionAllowed",
+    "IsCurrentMonthExpenseSubmissionAllowed",
+    "Allow Submission for Current Month",
+    {
+      description:
+        "Turn this on to allow expense submission for the current month. Turn it off to block the current month, so Expense From, Expense To and Amount Spent on fields cannot use current-month dates.",
+    },
+  ),
+  numberField("ExpenseDateLimit", "Expense Cut-off", {
+    description:
+      "Set how far back an expense date can be from today. Enter a number and choose Days or Months. Leave both blank to allow any past date.",
+    min: 1,
+    max: 9999,
     table: TNE,
     column: "ExpenseDateLimit",
   }),
+  selectField(
+    "ExpenseCutofftype",
+    "Expense Cut-off Type",
+    [
+      { label: "Days", value: "Days" },
+      { label: "Months", value: "Months" },
+    ],
+    { table: TNE },
+  ),
   tneBool(
     "IsExpenseCostCenterEnabled",
     "IsCostCenterEnabled",
     "Expense Cost Center",
+    {
+      description:
+        "Enable this option to activate the Cost Center field when creating an expense request.",
+    },
   ),
   tneBool(
     "IsExpenseProjectDetailsEnabled",
     "isExpenseProjectDetailsEnabled",
     "Expense Project Details",
+    {
+      description:
+        "Enable this option to activate the Project Details field when creating an expense request.",
+    },
   ),
   selectField(
     "ExpenseProjectDetailsFormat",
     "Expense Project Details Format",
-    [
-      { label: "Name + Code + Region", value: "PCR" },
-      { label: "Name + Code", value: "PC" },
-      { label: "Name + Region", value: "PR" },
-    ],
+    PROJECT_DETAILS_FORMAT_OPTIONS,
     {
+      description:
+        "Select the format used to display project details in expense requests.",
       table: TNE,
       column: "ExpenseProjectDetailsFormat",
       enabledWhen: { key: "IsExpenseProjectDetailsEnabled", value: true },
@@ -627,51 +950,156 @@ export const CUSTOMER_SETTING_FIELDS: CustomerSettingField[] = [
     "CustomExpenseTypeEnabled",
     "CustomExpenseTypeEnabled",
     "Custom Expense Configuration",
+    {
+      description:
+        "Enabling this will allow creating Expense Groups and Expense Types.",
+    },
   ),
   tneBool(
     "IsReapplyExpenseEnabled",
     "IsReapplyExpenseEnabled",
     "Expense Reapply for Rejected Line Items",
+    {
+      description:
+        "Enabling this will allow reapplying expense request for rejected line items. A new request will be created containing only the rejected items from the previous request.",
+    },
   ),
   numberField("MaxReapplyExpenseCount", "Maximum Reapply Count", {
+    description:
+      "Specify the maximum number of times a request can be reapplied for rejected line items. Once the limit is reached, further reapply will not be allowed for subsequent requests. If the value is empty or set to 0, it will be considered as unlimited reapply.",
     table: TNE,
     column: "MaxReapplyExpenseCount",
     enabledWhen: { key: "IsReapplyExpenseEnabled", value: true },
   }),
+  tneBool(
+    "ExpenseAdvanceAssociationEnabled",
+    "ExpenseAdvanceAssociationEnabled",
+    "Expense Advance Association Configuration",
+    {
+      description:
+        "Enable this option to allow employees to select additional Non-Travel Advance Requests along with the Travel Advances automatically selected for the associated Travel Request.",
+    },
+  ),
+  tneBool(
+    "RestrictExpenseDatesToTravel",
+    "RestrictExpenseDatesToTravel",
+    "Restrict Expense Dates to Travel Dates",
+    {
+      description:
+        "Enable this option to restrict all expense line item dates to the associated Travel Request's start and end dates. Disable it to allow expense line items with dates outside the Travel Request period.",
+    },
+  ),
+  tneBool("IsPettyCashEnabled", "IsPettyCashEnabled", "Petty Cash Enabled", {
+    description:
+      "Enable this option to activate petty cash management for this customer.",
+  }),
+  tneBool(
+    "IsPettyCashTopUpRequestEnabled",
+    "IsPettyCashTopUpRequestEnabled",
+    "Petty Cash Account Top-Up",
+    {
+      description:
+        "Enable this option to allow initiators to raise top-up requests for petty cash accounts.",
+      enabledWhen: { key: "IsPettyCashEnabled", value: true },
+    },
+  ),
+  tneBool(
+    "IsPettyCashReplenishmentCreditEnabled",
+    "IsPettyCashReplenishmentCreditEnabled",
+    "Credit Expense Amount on Replenishment Completion",
+    {
+      description:
+        "When enabled, the expense amount is credited back to the petty cash account when the replenishment request is completed, restoring the available balance. When disabled, the request still completes and used balance is reduced, but the expense amount is not credited to the account.",
+      enabledWhen: { key: "IsPettyCashEnabled", value: true },
+    },
+  ),
+  tneBool(
+    "IsPettyCashLinkBankCardNumberEnabled",
+    "IsPettyCashLinkBankCardNumberEnabled",
+    "Link Bank Card Number",
+    {
+      description:
+        "Enable this option to show a bank or card number field when creating an Imprest or Petty Cash account. When disabled, that field is hidden on account creation.",
+      enabledWhen: { key: "IsPettyCashEnabled", value: true },
+    },
+  ),
 
   jsonField("PreonboardingConfig", "Pre-Onboarding Configuration"),
   jsonField("UserConfiguration", "User Configuration", {
     description: "Used to render the modules on home screen of the user",
   }),
-  textField("GoogleAPIKey", "Google API Key", { secret: true }),
+  textField("GoogleAPIKey", "Google API Key", {
+    description:
+      "This is the key used to render the address from Latitude & Longitude.",
+    secret: true,
+  }),
   textField("GoToMeetingBasicToken", "GoTo Meeting Basic Token", {
     secret: true,
   }),
   textField("ZoomMeetingAccessToken", "Zoom Meeting Access Token", {
+    description:
+      "This is a token granting access to make subsequent calls to Zoom APIs.",
     secret: true,
   }),
-  boolField("IsMMTintegrationEnabled", "MMT Integration"),
-  boolField(
-    "IsAdvanceUserCommentMandatory",
-    "Advance User Comment Mandatory",
-  ),
+  boolField("IsMMTintegrationEnabled", "MMT Integration", {
+    description:
+      "Enabling this will allow MMT to use our APT to get Active/Inactive employees of HRMS.",
+  }),
+  boolField("IsAdvanceUserCommentMandatory", "Advance User Comment Mandatory", {
+    description:
+      "Enabling this will make user comment mandatory while creating advance request.",
+  }),
   boolField(
     "IsAdvanceApproverCommentMandatory",
     "Approve Request Comment Mandatory",
+    {
+      description:
+        "Enabling this will make approval comment mandatory while approving advance request.",
+    },
   ),
   boolField(
     "IsAdvanceRejectCommentMandatory",
     "Reject Request Comment Mandatory",
+    {
+      description:
+        "Enabling this will make reject comment mandatory while rejecting advance request.",
+    },
   ),
-  numberField("RetirementAge", "Retirement Age", { min: 40, max: 80 }),
+  boolField("IsReapplyAdvanceEnabled", "Enable Re-Apply Advance Line Items", {
+    description:
+      "Enabling this will allow reapplying an advance request for rejected line items. A new request will be created containing only the rejected items from the previous request.",
+  }),
+  numberField("MaxReapplyAdvanceCount", "Max. Re-Apply Count", {
+    description:
+      "Specify the maximum number of times a request can be reapplied for rejected line items. Only positive integers are allowed. Once the limit is reached, further reapply will not be allowed.",
+    min: 1,
+    enabledWhen: { key: "IsReapplyAdvanceEnabled", value: true },
+  }),
+  numberField("MaxAdvanceReminderCount", "Max. Advance Reminder Count", {
+    description:
+      "Specify the maximum number of times an approval reminder can be sent for an advance request at the current pending level. Only positive integers are allowed. Once the limit is reached, further reminders will not be allowed.",
+    min: 1,
+  }),
+  numberField("RetirementAge", "Retirement Age", {
+    description:
+      "Define the retirement age used for retirement eligibility calculation.",
+    min: 40,
+    max: 80,
+  }),
   numberField("RetirementAlertBeforeDays", "Alert Window (Days)", {
+    description:
+      "Define how many days before retirement employees will appear in Retirement Alerts.",
     min: 1,
     max: 365,
   }),
 ];
 
-export const CUSTOMER_SETTING_FIELD_BY_KEY: Record<string, CustomerSettingField> =
-  Object.fromEntries(CUSTOMER_SETTING_FIELDS.map((field) => [field.key, field]));
+export const CUSTOMER_SETTING_FIELD_BY_KEY: Record<
+  string,
+  CustomerSettingField
+> = Object.fromEntries(
+  CUSTOMER_SETTING_FIELDS.map((field) => [field.key, field]),
+);
 
 export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
   {
@@ -707,6 +1135,7 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
       "IsEnableAutoWelcomeEmail",
       "SendRetirementAgeNotfication",
       "IsMultiplePayrollAllowed",
+      "IsAllowDeactivationFromSearchEmployee",
     ],
   },
   {
@@ -738,6 +1167,7 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
     keys: [
       "IsShowPostAssessment",
       "IsMSTeamEnabled",
+      "MSTeamsAttendanceThresholdPercent",
       "IsWhatsAppEnabled",
       "IsShowTrainingSubCategory",
       "IsGenerateQRCode",
@@ -791,7 +1221,6 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
       "RotationalRoster",
       "IsShowHalfDayWeeklyOffInRoaster",
       "IsShowHalfDayHolidayInRoaster",
-      "AllowLeaveIfPresent",
       "UnfreezePolicy",
       "IsLeaveLapseNotificationApplicable",
       "displayLogInOutDeviceIcons",
@@ -828,7 +1257,6 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
           "RotationalRoster",
           "IsShowHalfDayWeeklyOffInRoaster",
           "IsShowHalfDayHolidayInRoaster",
-          "AllowLeaveIfPresent",
           "UnfreezePolicy",
           "IsLeaveLapseNotificationApplicable",
           "IsStrictSinglePunchRule",
@@ -893,18 +1321,29 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
       "IsTravelRescheduleAddNewScheduleEnabled",
       "IsTravelRescheduleBookingPreferenceEnabled",
       "TravelRescheduleInitiatorRouting",
+      "TravelProjectDetailsFormat",
+      "IsSecondWorkflowSkipEnabled",
       "IsTNEExpensePurposeMandatory",
       "IsTNEExpenseApproverCommentMandatory",
       "IsTNEExpenseRejectCommentMandatory",
       "IsTNESkipAcknowledgmentByAccountant",
       "IsTNESkipAmountPaid",
+      "IsExpenseSubmissionWindowEnabled",
+      "IsCurrentMonthExpenseSubmissionAllowed",
       "ExpenseDateLimit",
+      "ExpenseCutofftype",
       "IsExpenseCostCenterEnabled",
       "IsExpenseProjectDetailsEnabled",
       "ExpenseProjectDetailsFormat",
       "CustomExpenseTypeEnabled",
       "IsReapplyExpenseEnabled",
       "MaxReapplyExpenseCount",
+      "ExpenseAdvanceAssociationEnabled",
+      "RestrictExpenseDatesToTravel",
+      "IsPettyCashEnabled",
+      "IsPettyCashTopUpRequestEnabled",
+      "IsPettyCashReplenishmentCreditEnabled",
+      "IsPettyCashLinkBankCardNumberEnabled",
     ],
     groups: [
       {
@@ -934,6 +1373,8 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
           "IsTravelRescheduleAddNewScheduleEnabled",
           "IsTravelRescheduleBookingPreferenceEnabled",
           "TravelRescheduleInitiatorRouting",
+          "TravelProjectDetailsFormat",
+          "IsSecondWorkflowSkipEnabled",
         ],
       },
       {
@@ -944,13 +1385,27 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
           "IsTNEExpenseRejectCommentMandatory",
           "IsTNESkipAcknowledgmentByAccountant",
           "IsTNESkipAmountPaid",
+          "IsExpenseSubmissionWindowEnabled",
+          "IsCurrentMonthExpenseSubmissionAllowed",
           "ExpenseDateLimit",
+          "ExpenseCutofftype",
           "IsExpenseCostCenterEnabled",
           "IsExpenseProjectDetailsEnabled",
           "ExpenseProjectDetailsFormat",
           "CustomExpenseTypeEnabled",
           "IsReapplyExpenseEnabled",
           "MaxReapplyExpenseCount",
+          "ExpenseAdvanceAssociationEnabled",
+          "RestrictExpenseDatesToTravel",
+        ],
+      },
+      {
+        label: "Petty Cash Settings",
+        keys: [
+          "IsPettyCashEnabled",
+          "IsPettyCashTopUpRequestEnabled",
+          "IsPettyCashReplenishmentCreditEnabled",
+          "IsPettyCashLinkBankCardNumberEnabled",
         ],
       },
       {
@@ -985,6 +1440,9 @@ export const CUSTOMER_SETTING_CATEGORIES: CustomerSettingCategory[] = [
       "IsAdvanceUserCommentMandatory",
       "IsAdvanceApproverCommentMandatory",
       "IsAdvanceRejectCommentMandatory",
+      "IsReapplyAdvanceEnabled",
+      "MaxReapplyAdvanceCount",
+      "MaxAdvanceReminderCount",
     ],
   },
   {
@@ -1049,7 +1507,7 @@ export function decodeSettingValue(
   }
   if (field.type === "bool") {
     if (field.encoding === "yn") {
-      if (raw === "" ) {
+      if (raw === "") {
         return null;
       }
       return asSettingBool(raw);
@@ -1057,7 +1515,7 @@ export function decodeSettingValue(
     return asSettingBool(raw);
   }
   if (field.type === "number") {
-    if (raw === "" ) {
+    if (raw === "") {
       return null;
     }
     const parsed = typeof raw === "number" ? raw : Number(raw);
@@ -1260,8 +1718,12 @@ export function splitCustomerSettingColumns(
   presentTableNames: ReadonlySet<string>,
   presentColumnKeys: ReadonlySet<string>,
 ): CustomerSettingColumnSplit {
-  const tables = new Set([...presentTableNames].map((name) => name.toLowerCase()));
-  const columns = new Set([...presentColumnKeys].map((key) => key.toLowerCase()));
+  const tables = new Set(
+    [...presentTableNames].map((name) => name.toLowerCase()),
+  );
+  const columns = new Set(
+    [...presentColumnKeys].map((key) => key.toLowerCase()),
+  );
   const presentFields: CustomerSettingField[] = [];
   const missingColumns: MissingCustomerSettingColumn[] = [];
   for (const field of CUSTOMER_SETTING_FIELDS) {

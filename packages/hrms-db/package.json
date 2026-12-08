@@ -81,7 +81,8 @@
     "build": "prisma generate && tsc",
     "lint": "prisma generate && tsc --noEmit",
     "test": "node ./scripts/run-vitest.mjs run",
-    "test:watch": "node ./scripts/run-vitest.mjs"
+    "test:watch": "node ./scripts/run-vitest.mjs",
+    "sync:drift": "node ./scripts/sync-drift.ts"
   },
   "dependencies": {
     "@prisma/adapter-mssql": "^7.10.0",
