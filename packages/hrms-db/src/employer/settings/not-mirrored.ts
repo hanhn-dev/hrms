@@ -121,6 +121,13 @@ export const CUSTOMER_SETTINGS_NOT_MIRRORED: NotMirroredCustomerSetting[] = [
       "HRMS edits these in a custom editor that saves through its own API, not the Customer Settings save.",
   },
   {
+    key: "IsApplyLeavePageNewLookEnabled",
+    label: "Enable the new Apply Leave page",
+    category: "la",
+    reason:
+      "HRMS saves this through USP_UPD_TCustomerSettings_ApplyLeaveNewLook after the Leave and Attendance save, not through the normal L&A procedure mapping, and that procedure is not in the inventory used to prove the column.",
+  },
+  {
     key: "ScheduleTripTypes",
     label: "Schedule Trip Type",
     category: "te",

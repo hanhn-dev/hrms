@@ -2,6 +2,7 @@
 
 import { commitDataFix, commitDataFixBatch, previewDataFix } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   requireFeature,
@@ -54,7 +55,11 @@ export async function commitDataFixChange(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, dataFixWriteTokenSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { schema: payload.schema, table: payload.table },
+  });
   const rowCount = await commitDataFix(
     await getHrmsDb(),
     payload,
@@ -108,7 +113,11 @@ export async function commitDataFixBatchChange(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, dataFixBatchTokenSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { schema: payload.schema, table: payload.table },
+  });
   const cellCount = await commitDataFixBatch(await getHrmsDb(), payload);
   const countLabel = cellCount === 1 ? "1 cell updated." : `${cellCount} cells updated.`;
   return {

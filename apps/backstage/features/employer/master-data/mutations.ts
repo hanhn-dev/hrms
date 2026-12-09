@@ -2,6 +2,7 @@
 
 import { commitMasterDataWrite, getMasterDataRow, previewMasterDataWrite, requireMasterDataEntry } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -70,7 +71,11 @@ export async function commitMasterDataChange(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, masterDataWriteTokenSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { key: payload.key, mode: payload.mode, id: payload.id },
+  });
   const entry = requireMasterDataEntry(payload.key);
   const current = await currentRow(payload);
   const { preview } = previewMasterDataWrite({

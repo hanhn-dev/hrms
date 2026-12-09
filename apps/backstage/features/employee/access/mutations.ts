@@ -9,6 +9,7 @@ import {
   menuIdsForGrant,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -89,7 +90,10 @@ export async function commitAssignRole(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, assignRolePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await assignUserRole(await getHrmsDb(), {
     userId: payload.userId,
     employerId: payload.employerId,
@@ -176,7 +180,10 @@ export async function commitGrantRevokeUserPages(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, grantRevokePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await grantRevokeUserAccess(await getHrmsDb(), {
     userId: payload.userId,
     employerId: payload.employerId,

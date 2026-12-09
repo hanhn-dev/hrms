@@ -8,6 +8,7 @@ import {
   updateCustomerSettingsCategory,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -81,7 +82,11 @@ export async function commitUpdateCustomerSettings(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, updatePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { category: payload.category },
+  });
   const db = await getHrmsDb();
   const current = await getCustomerSettings(db, payload.employerId);
   if (!current) {

@@ -2,7 +2,11 @@ import NextAuth, { type NextAuthResult } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import type { Provider } from "next-auth/providers";
+import type { JWT } from "next-auth/jwt";
 import { ADMIN_ROLE, rolesFromDevEnv } from "@/shared/auth/access";
+
+const GRAPH_SCOPES =
+  "openid profile email offline_access User.Read Mail.Read";
 
 export function isEntraConfigured(): boolean {
   return Boolean(
@@ -56,6 +60,50 @@ function rolesFromUnknown(value: unknown): string[] {
   return [];
 }
 
+function entraTokenUrl(): string {
+  const issuer = process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER ?? "";
+  const base = issuer.replace(/\/v2\.0\/?$/, "");
+  return `${base}/oauth2/v2.0/token`;
+}
+
+async function refreshMicrosoftAccessToken(token: JWT): Promise<JWT> {
+  if (!token.refreshToken) {
+    return { ...token, error: "RefreshTokenError" };
+  }
+  try {
+    const response = await fetch(entraTokenUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: process.env.AUTH_MICROSOFT_ENTRA_ID_ID ?? "",
+        client_secret: process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET ?? "",
+        grant_type: "refresh_token",
+        refresh_token: token.refreshToken,
+        scope: GRAPH_SCOPES,
+      }),
+    });
+    const payload = (await response.json()) as {
+      access_token?: string;
+      expires_in?: number;
+      refresh_token?: string;
+      error?: string;
+      error_description?: string;
+    };
+    if (!response.ok || !payload.access_token || !payload.expires_in) {
+      return { ...token, error: "RefreshTokenError" };
+    }
+    return {
+      ...token,
+      accessToken: payload.access_token,
+      expiresAt: Math.floor(Date.now() / 1000 + payload.expires_in),
+      refreshToken: payload.refresh_token ?? token.refreshToken,
+      error: undefined,
+    };
+  } catch {
+    return { ...token, error: "RefreshTokenError" };
+  }
+}
+
 function buildProviders(): Provider[] {
   const providers: Provider[] = [];
   if (isEntraConfigured()) {
@@ -64,6 +112,11 @@ function buildProviders(): Provider[] {
         clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
         clientSecret: process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET,
         issuer: process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER,
+        authorization: {
+          params: {
+            scope: GRAPH_SCOPES,
+          },
+        },
       }),
     );
   }
@@ -97,7 +150,7 @@ const nextAuth: NextAuthResult = NextAuth({
   },
   providers: buildProviders(),
   callbacks: {
-    jwt({ token, user, account }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.oid = user.oid ?? user.id;
         token.roles = user.roles ?? [];
@@ -108,6 +161,24 @@ const nextAuth: NextAuthResult = NextAuth({
         if (roles.length > 0) token.roles = roles;
         if (typeof payload.oid === "string") token.oid = payload.oid;
       }
+      if (account?.access_token) {
+        token.accessToken = account.access_token;
+        token.refreshToken = account.refresh_token ?? token.refreshToken;
+        token.expiresAt =
+          account.expires_at ??
+          Math.floor(Date.now() / 1000 + Number(account.expires_in ?? 3600));
+        token.error = undefined;
+        return token;
+      }
+      if (
+        token.expiresAt &&
+        Date.now() < token.expiresAt * 1000 - 60_000
+      ) {
+        return token;
+      }
+      if (token.refreshToken) {
+        return refreshMicrosoftAccessToken(token);
+      }
       return token;
     },
     session({ session, token }) {
@@ -115,6 +186,9 @@ const nextAuth: NextAuthResult = NextAuth({
       session.user.oid = String(token.oid ?? token.sub ?? "");
       session.user.roles = roles;
       session.user.isAdmin = roles.includes(ADMIN_ROLE);
+      if (token.error) {
+        session.error = token.error;
+      }
       return session;
     },
   },

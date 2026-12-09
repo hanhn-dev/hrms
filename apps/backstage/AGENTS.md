@@ -33,6 +33,8 @@ apps/backstage/
       employers/               operator console routes (/employers/...)
       login/                   root-admin login (/login)
     dbs/                       Data Builder Studio (/dbs) — own layout, not under (ops)
+    azure/                     Azure DevOps tools (/azure) — own layout
+    outlook/                   Outlook mail search (/outlook) — own layout
     api/
   features/                    interactive capabilities (domain / capability)
     auth/                      app-wide (ops login) — no domain
@@ -41,7 +43,9 @@ apps/backstage/
     employer/
       fields|picker|roles|settings|uploads|workflows|notifications
     dbs/                       Data Builder Studio (standalone /dbs)
-  shared/                      cross-cutting only (auth helpers, db, ui, theme, resolve)
+    azure/                     Azure DevOps operator tools
+    outlook/mail               Signed-in user Outlook search (Microsoft Graph)
+  shared/                      cross-cutting only (auth helpers, db, ui, theme, resolve, graph)
   components/                  docs-chrome UI (site header, guides article chrome, auth menu)
   lib/                         content loaders + markdown helpers (docs/wiki/guides/database)
   content/                     on-disk markdown trees (wiki, guides, llm-wiki, database)
@@ -80,7 +84,7 @@ Import with `@/` (`@/features/employer/picker`, `@/features/dbs`, `@/shared/db`,
 | Surface | URL prefix | UI | Data |
 |---|---|---|---|
 | Docs / Wiki / Guides | `/docs`, `/wiki`, `/docs/guides` | Tailwind 4 + `prose` | Markdown on disk via `lib/*` |
-| Operator console | `/employers`, `/dbs`, `/login` | antd 6 + `@ant-design/icons` | `@hrms/db` (+ `@hrms/database-inspector` in `features/dbs` only) |
+| Operator console | `/employers`, `/dbs`, `/azure`, `/outlook`, `/login` | antd 6 + `@ant-design/icons` | `@hrms/db` (+ `@hrms/database-inspector` in `features/dbs` only; Graph for `/outlook`) |
 
 Ops screens: antd only (no `@hrms/ui`). Docs chrome stays Tailwind. Mount antd providers only under the `app/(ops)` route group.
 
@@ -111,6 +115,7 @@ Ops screens: antd only (no `@hrms/ui`). Docs chrome stays Tailwind. Mount antd p
 | `/azure/git` | Trace commits, compare two commits, and diff one file across branches. | `features/azure/git` |
 | `/azure/work-item-drafts` | Review SQL performance draft PBIs; Publish creates the ADO work item | `features/azure/work-item-drafts` ← `content/azure/_work-item-drafts/` |
 | `/azure/roadmap` | Timeline of named date windows and the active sprint. Sprint rank and dates are saved in Backstage and are not written to Azure DevOps. | `features/azure/roadmap` ← `content/azure/_roadmap/roadmap.json` |
+| `/outlook` | Search the signed-in user’s Outlook mailbox (Microsoft Graph) | `features/outlook/mail` |
 | `/employers/[employerId]/...` | Employer/employee diagnostics and gated writes | `features/employee/*`, `features/employer/*` |
 
 Adding a markdown file under the matching `content/` folder is enough — slugs are discovered with `readdirSync` in `lib/docs.ts`, `lib/llm-wiki.ts`, `lib/guides.ts`, and `lib/database-docs.ts`. Do not register routes by hand.
@@ -137,9 +142,9 @@ Uses the feature-based layout above. `app/(ops)/` is the thin route map for empl
 - Data access goes through `@hrms/db`. Do not use raw `mssql` or HRMS stored procedures from employer/employee features.
 - Lists return one SQL page (`LIST_PAGE_SIZE`, `?page=`, `?q=`). Do not download a catalog and page it in the browser. Azure screens load a working set and search for more. See `.cursor/rules/bounded-reads.mdc`.
 - **Exception — Data Builder Studio (`features/dbs`):** may call `@hrms/database-inspector` for catalog/object details and gated procedure execute, plus `@hrms/db` dbs helpers for SELECT-only SQL and row preview. Do not copy that pattern into other ops features.
-- Ops auth uses the same Microsoft session. `Backstage.Employers` opens `/employers`, `Backstage.Dbs` opens `/dbs`, and `Backstage.Azure` opens `/azure`. `Backstage.Admin` can open every area and approve guide proposals.
+- Ops auth uses the same Microsoft session. `Backstage.Employers` opens `/employers`, `Backstage.Dbs` opens `/dbs`, `Backstage.Azure` opens `/azure`, and `Backstage.Outlook` opens `/outlook`. `Backstage.Admin` can open every area and approve guide proposals.
 - Writes require `TROUBLESHOOTER_WRITES_ENABLED=1`, non-production `NODE_ENV`, and the cookie-selected env in `TROUBLESHOOTER_WRITES_ENVS`.
-- Site chrome (Docs/Wiki/Console header) is hidden on `/employers/*`, `/dbs`, `/azure`, `/login`, and `/forbidden`; employer pages use `AppShell`, dbs uses `DbsShell`.
+- Site chrome (Docs/Wiki/Console header) is hidden on `/employers/*`, `/dbs`, `/azure`, `/outlook`, `/login`, and `/forbidden`; employer pages use `AppShell`, dbs uses `DbsShell`.
 - Display dates through `@/shared/format-date` (`DD-MMM-YYYY`, plus `HH:mm:ss` when timed). Do not render raw ISO strings.
 - Named entities use `EntityLink` from `@/shared/entity-link`. Kinds and canonical URLs are in the operator-console rule `troubleshooter.mdc` under **Entity links**.
 - Server Components: no dotted Ant Design subcomponents (`Typography.Title`) — import `Title` / `Text` / `Paragraph` from `@/shared/ui` or `antd/es/...`. Pass serializable `items` to `Descriptions`. Table `columns` with `render` belong in `"use client"` files. Use Alert `title`, not `message`. Select uses `suffix`, not deprecated `suffixIcon` (hide the arrow with `suffix={null}`). Helper copy goes in `PageHelp`, not full-width banners.
@@ -150,7 +155,7 @@ Latest URL stays stable (`/docs/guides/lms/reports`). When published `last-analy
 
 In-app **Edit** (Microsoft sign-in) files a proposal. The live page does not change until an Admin (`Backstage.Admin` app role) approves. Reject requires a reason. `/document-feature` is a privileged regen: if `_proposals` has a pending row for that slug, **stop**. Otherwise freeze-then-overwrite as above. Same-day republish does not create a second archive.
 
-Auth env lives in `apps/backstage/.env.example`. Redirect URI: `http://localhost:5001/api/auth/callback/microsoft-entra-id`. App roles: `Backstage.Admin`, `Backstage.Employers`, `Backstage.Dbs`, `Backstage.Azure`. Every signed-in tenant user can read docs. Local development can set `BACKSTAGE_AUTH_DISABLED=1` to skip sign-in (ignored when `NODE_ENV` is production). Mock login when auth is on: `BACKSTAGE_DEV_AUTH=1`, optional `BACKSTAGE_DEV_ADMIN=1` or `BACKSTAGE_DEV_ROLES` — never in production.
+Auth env lives in `apps/backstage/.env.example`. Redirect URI: `http://localhost:5001/api/auth/callback/microsoft-entra-id`. App roles: `Backstage.Admin`, `Backstage.Employers`, `Backstage.Dbs`, `Backstage.Azure`, `Backstage.Outlook`. Entra sign-in requests Graph scopes including `Mail.Read` (delegated) for `/outlook`; the app registration needs that permission plus admin consent. Every signed-in tenant user can read docs. Local development can set `BACKSTAGE_AUTH_DISABLED=1` to skip sign-in (ignored when `NODE_ENV` is production). Mock login when auth is on: `BACKSTAGE_DEV_AUTH=1`, optional `BACKSTAGE_DEV_ADMIN=1` or `BACKSTAGE_DEV_ROLES` — never in production. Mock login cannot call Microsoft Graph.
 
 ## Feature guides
 

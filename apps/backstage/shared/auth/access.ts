@@ -4,6 +4,7 @@ export const FEATURE_ROLES = {
   employers: "Backstage.Employers",
   dbs: "Backstage.Dbs",
   azure: "Backstage.Azure",
+  outlook: "Backstage.Outlook",
   guides: ADMIN_ROLE,
 } as const;
 
@@ -26,6 +27,7 @@ const FEATURE_ORDER: readonly Feature[] = [
   "employers",
   "dbs",
   "azure",
+  "outlook",
   "guides",
 ];
 
@@ -70,6 +72,9 @@ export function featureForPath(
   if (matchesPrefix(path, "/dbs")) return "dbs";
   if (matchesPrefix(path, "/azure") || matchesPrefix(path, "/api/azure")) {
     return "azure";
+  }
+  if (matchesPrefix(path, "/outlook") || matchesPrefix(path, "/api/outlook")) {
+    return "outlook";
   }
   if (path === "/docs/guides/proposals") {
     return "guides";

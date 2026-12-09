@@ -11,6 +11,7 @@ import {
 } from "@hrms/db";
 import { flattenMenuTree, type FlatMenuEdit } from "@hrms/db/menu-tree";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -130,7 +131,10 @@ export async function commitSaveEmployerMenu(token: string) {
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, savePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const result = await saveEmployerMenu(await getHrmsDb(), {
     employerId: payload.employerId,
     nodes: payload.nodes,
@@ -163,7 +167,10 @@ export async function commitRebuildMenuXml(token: string) {
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, rebuildPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const result = await rebuildMenuXml(await getHrmsDb(), {
     employerId: payload.employerId,
     updatedBy: getAuditUserId(),
@@ -203,7 +210,10 @@ export async function commitRestoreMenuSnapshot(token: string) {
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, restorePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const result = await restoreMenuSnapshot(await getHrmsDb(), {
     employerId: payload.employerId,
     snapshotKey: payload.snapshotKey,
@@ -251,7 +261,10 @@ export async function commitCopyTemplate(token: string) {
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, copyPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    detail: { employerIds: payload.employerIds },
+  });
   const result = await copyTemplateToEmployers(await getHrmsDb(), {
     employerIds: payload.employerIds,
     updatedBy: getAuditUserId(),

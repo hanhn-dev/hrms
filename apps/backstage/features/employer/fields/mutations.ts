@@ -19,6 +19,7 @@ import {
   type FieldRowPatch,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -114,7 +115,10 @@ export async function commitUpdateValidationRule(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, updateValidationRulePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const db = await getHrmsDb();
   const current = await getEmployerFieldRow(db, {
     employerId: payload.employerId,
@@ -209,7 +213,10 @@ export async function commitUpdateFieldRow(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, updateFieldRowPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const patch: FieldRowPatch = {
     fieldName: payload.fieldName,
     displayText: payload.displayText,
@@ -314,7 +321,10 @@ export async function commitClearPublicField(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, clearPublicFieldPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const db = await getHrmsDb();
   const current = await getPublicEmployerField(db, {
     employerId: payload.employerId,

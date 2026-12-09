@@ -7,6 +7,11 @@ import {
   type Feature,
 } from "@/shared/auth/access";
 import { writesAllowedForEnvironment } from "@/shared/db/environments";
+import {
+  appendOperatorWriteLog,
+  buildOperatorWriteLogEntry,
+  type OperatorWriteMeta,
+} from "@/shared/auth/operator-write-log";
 
 export { auth, signIn, signOut };
 
@@ -90,4 +95,35 @@ export function assertWritesEnabled(environment: string): void {
       "Writes are disabled. Set TROUBLESHOOTER_WRITES_ENABLED=1 in a non-production environment listed in TROUBLESHOOTER_WRITES_ENVS.",
     );
   }
+}
+
+/**
+ * Persist Entra operator identity for a gated Backstage commit (file + console).
+ * Does not write to HRMS business tables.
+ */
+export async function logOperatorWrite(
+  environment: string,
+  meta: OperatorWriteMeta,
+): Promise<void> {
+  const user = await currentGateUser();
+  const entry = buildOperatorWriteLogEntry(
+    environment,
+    meta,
+    user
+      ? { oid: user.oid, name: user.name, email: user.email }
+      : null,
+  );
+  await appendOperatorWriteLog(entry);
+}
+
+/**
+ * Gate a confirmed write and append an Entra operator log line (file + console).
+ * Use on commit paths only; previews keep assertWritesEnabled.
+ */
+export async function assertCommitWritesEnabled(
+  environment: string,
+  meta: OperatorWriteMeta,
+): Promise<void> {
+  assertWritesEnabled(environment);
+  await logOperatorWrite(environment, meta);
 }

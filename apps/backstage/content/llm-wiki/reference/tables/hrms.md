@@ -2,14 +2,14 @@
 source-root: HRMS-DATABASE/HRMS/TABLES
 generated-by: mechanical extraction (CREATE TABLE parse for columns/FKs) + LLM-inferred one-line descriptions from table name/columns
 confidence: low-medium (descriptions are inferred, not sourced from comments — verify against source before relying on business meaning)
-last-analyzed: 2026-09-03
+last-analyzed: 2026-12-09
 ---
 
 # HRMS — Table Catalog
 
 Database: `HRMS_PROD`. Core HR: employees, employers (tenants), roles/access, leave, attendance, payroll/salary, resignation, BGV, recruitment (RRS), confirmation (CMS), performance (PMS), the approval engine, ELMAH error log.
 
-1110 tables (see `../../architecture/module-catalog.md`). Descriptions are inferred from table/column
+1216 tables (see `../../architecture/module-catalog.md`). Descriptions are inferred from table/column
 names by an LLM pass, not from source comments (this codebase's CREATE TABLE scripts carry none) —
 treat as a navigation aid, not authoritative business definition. "Depends on" lists FK targets found
 via `FOREIGN KEY ... REFERENCES` in this table's own script and in ALTER scripts elsewhere in the module tree;
@@ -24,6 +24,20 @@ columns from — these are marked "(unparsed)".
 | `BrintonRoleEmployee` | Tenant staging table of employees with role, designation, and sales territory/zone/district hierarchy. | — |
 | `CompensationAnnexure` | Compensation annexure definitions linking pay components and structures to business units, locations, employer. | — |
 | `CustomerTabConfigMaster` | Master config toggling tenant-specific onboarding/UI feature tabs and settings visibility per employer. | — |
+| `DCandidatePair` | Data-catalog / identity dimension or stage table (CandidateId, RRSId, IsOwn, CandidateId, RRSId). | — |
+| `DCandidatePairStage` | Data-catalog / identity dimension or stage table (CandidateId, RRSId, IsOwn, CandidateId, RRSId). | — |
+| `DCandidateRRSRelation` | Data-catalog / identity dimension or stage table (EmployeeId, Relationship, RRSId, CandidateId, EmployerId, BusinessUnitId). | — |
+| `DCandidateRRSRelationStage` | Data-catalog / identity dimension or stage table (EmployeeId, Relationship, RRSId, CandidateId, EmployerId, BusinessUnitId). | — |
+| `DPerson` | Data-catalog / identity dimension or stage table (EmployeeId, EmployerId, LocationId, BusinessUnitId, IsActive, BusinessUnitActive, EmployeeId). | — |
+| `DPersonFact` | Data-catalog / identity dimension or stage table (EmployeeId, FactType, EmployerId, FactId, FactName, FactNumber, ModuleCode). | — |
+| `DRelPerson` | Data-catalog / identity dimension or stage table (ManagerId, SubordinateId, IsDirect, ReportingLevel, FunctionalLevel, ManagerId, SubordinateId). | — |
+| `DRelPersonStage` | Data-catalog / identity dimension or stage table (ManagerId, SubordinateId, IsDirect, ReportingLevel, FunctionalLevel, ManagerId, SubordinateId). | — |
+| `DUserAllowed` | Data-catalog / identity dimension or stage table (EmployeeId, ObjectType, ColumnGroup, EmployerId, BusinessUnitId, RequisitionStatus, OnlyInMyRecruitmentBUs, AllRecords). | — |
+| `DUserAllowedStage` | Data-catalog / identity dimension or stage table (EmployeeId, ObjectType, ColumnGroup, EmployerId, BusinessUnitId, RequisitionStatus, OnlyInMyRecruitmentBUs, AllRecords). | — |
+| `DUserPrincipal` | Data-catalog / identity dimension or stage table (EmployeeId, AssignedToType, AssignedToValue, EmployerId, BusinessUnitId, EmployeeId, AssignedToType, AssignedToValue). | — |
+| `DUserPrincipalStage` | Data-catalog / identity dimension or stage table (EmployeeId, AssignedToType, AssignedToValue, EmployerId, BusinessUnitId, EmployeeId, AssignedToType, AssignedToValue). | — |
+| `DUserScope` | Data-catalog / identity dimension or stage table (EmployeeId, ScopeType, EmployerId, BusinessUnitId). | — |
+| `DUserScopeStage` | Data-catalog / identity dimension or stage table (EmployeeId, ScopeType, EmployerId, BusinessUnitId). | — |
 | `Ecomak_SSIS_Temp_DomainDetailsMaster` | SSIS staging table for importing employee domain/experience details (Ecomak tenant). | — |
 | `Ecomak_SSIS_Temp_TActivityMaster` | SSIS staging table for importing separation clearance activity master data (Ecomak tenant). | — |
 | `Ecomak_SSIS_Temp_TActivityType` | SSIS staging table for importing clearance activity category/type master data (Ecomak tenant). | — |
@@ -362,6 +376,23 @@ columns from — these are marked "(unparsed)".
 | `TAllowanceNames` | Master list of payroll allowance names and descriptions | — |
 | `TAllowances` | Employee-specific allowance assignments with amount, type, and effective start date | `TEmployee` |
 | `TAllowancesTransactions` | Payroll transaction records applying allowance amounts to a specific employee pay run | `TAllowances`, `TEmployee` |
+| `TAlumniAccount` | Alumni portal table (unparsed). | — |
+| `TAlumniAccountHistory` | History/audit rows for TAlumniAccount changes (unparsed). | — |
+| `TAlumniActivityLog` | Alumni portal table (unparsed). | — |
+| `TAlumniAdminActivityLog` | Alumni portal table (unparsed). | — |
+| `TAlumniDocumentGlobalRule` | Alumni portal table (unparsed). | — |
+| `TAlumniDocumentGlobalRuleHistory` | History/audit rows for TAlumniDocumentGlobalRule changes (unparsed). | — |
+| `TAlumniDocumentOverride` | Alumni portal table (unparsed). | — |
+| `TAlumniDocumentOverrideHistory` | History/audit rows for TAlumniDocumentOverride changes (unparsed). | — |
+| `TAlumniInvitation` | Alumni portal table (unparsed). | — |
+| `TAlumniOtp` | Alumni portal table (unparsed). | — |
+| `TAlumniPasswordHistory` | History/audit rows for TAlumniPassword changes (unparsed). | — |
+| `TAlumniPortalAccessHistory` | History/audit rows for TAlumniPortalAccess changes (unparsed). | — |
+| `TAlumniPortalSetting` | Alumni portal table (unparsed). | — |
+| `TAlumniPortalSettingHistory` | History/audit rows for TAlumniPortalSetting changes (unparsed). | — |
+| `TAlumniProfile` | Alumni portal table (unparsed). | — |
+| `TAlumniProfileHistory` | History/audit rows for TAlumniProfile changes (unparsed). | — |
+| `TAlumniRegistrationSession` | Alumni portal table (unparsed). | — |
 | `TAnnexureSalaryStructure` | Candidate offer annexure salary structure component breakdown with monthly/yearly amounts | — |
 | `TAnnexureSalaryStructure_bkp111622` | Backup snapshot of TAnnexureSalaryStructure taken on 11/16/22 | — |
 | `tassessmentYear` | Master list of assessment years with start/end dates used for appraisal/tax periods per employer | — |
@@ -381,6 +412,7 @@ columns from — these are marked "(unparsed)".
 | `TAttendanceRegularizationDays` | Tracks number of attendance regularization days requested per employee per date. | — |
 | `TAttendanceRegularizeCategory` | Master list of attendance regularization categories with rules on frequency, duration, and pullback limits. | — |
 | `TAttendanceRegularizeCategory_History` | Audit/history mirror of TAttendanceRegularizeCategory capturing prior versions of category rule rows. | — |
+| `TAttendanceSyncLog` | Biometric collector sync-attempt log (device, status, fetched/pushed/failed counts, error). | `TBiometricDevice` |
 | `TAttendanceTransaction` | Raw employee attendance punch/swipe transactions from access devices, with in/out and geo-location data. | — |
 | `TAttendanceTransaction_2060` | Partition/archive copy of TAttendanceTransaction attendance punch records, likely for employer/batch 2060. | — |
 | `TAttendanceTransaction_3889` | Partition/archive copy of TAttendanceTransaction attendance punch records, likely for employer/batch 3889. | — |
@@ -399,6 +431,7 @@ columns from — these are marked "(unparsed)".
 | `TBGVVerificationReport` | Tracks verification report document uploads for a background verification request. | `TBGVVerificationRequest` |
 | `TBGVVerificationRequest` | Core background verification case record per candidate/employee with status, dates, and encrypted PII. | `TEmployerDetails` |
 | `Tbillingtype` | Master list of billing types used for cost/project billing classification. | — |
+| `TBiometricDevice` | Employer biometric/device registry (`ClientMachineId`, vendor/connector, IP, sync status); unique on `(EmployerId, ClientMachineId)`. | — |
 | `TBonus` | Employee bonus awards with amount, occurrence count, and approval date. | `TEmployee` |
 | `TBonusTransactions` | Pay-cycle transactions disbursing bonus amounts to employees, with paid status. | `TBonus`, `TEmployee`, `TPayCycle` |
 | `TBudget` | Departmental/business-unit budget records with pre-approved, requested, and balance amounts. | — |
@@ -448,6 +481,18 @@ columns from — these are marked "(unparsed)".
 | `TCMSEmployeeConfirmationMapping` | Configuration rules defining scoring method and applicability scope for employee confirmation ratings. | — |
 | `TCMSManagerRatingPermissions` | Grants managers permission to submit competency ratings, with mandatory-comments configuration flags. | — |
 | `TCMSNOticePeriodDays` | Configurable notice period day counts used in employee confirmation processing per employer. | — |
+| `TCOB_TemplateSectionMaster_History` | History/audit rows for TCOB_TemplateSectionMaster_ changes (HistoryID, TemplateSectionID, TemplateID, TemplateSection, IsActive, CreatedBy, CreateDate, UpdatedBy). | — |
+| `TCommunication` | Internal communication/broadcast table (CommunicationId, EmployerId, TemplateId, CommunicationName, Subject, Body, Status, ScheduleType). | `dbo.TCommunicationTemplate` |
+| `TCommunication_History` | History/audit rows for TCommunication_ changes (HistoryID, CommunicationId, EmployerId, TemplateId, CommunicationName, Subject, Body, Status). | — |
+| `TCommunicationAttachment` | Internal communication/broadcast table (CommunicationAttachmentId, CommunicationId, FileId, IsFromTemplate, IsDeleted, CreatedBy, CreatedAt, ModifiedBy). | `dbo.TCommunication`, `dbo.TCommunicationFile` |
+| `TCommunicationCategory` | Internal communication/broadcast table (CategoryId, CategoryName, IsActive, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt). | — |
+| `TCommunicationFile` | Internal communication/broadcast table (FileId, EmployerId, FileName, FilePath, FileSizeBytes, CreatedBy, CreatedAt). | — |
+| `TCommunicationPlaceholder` | Internal communication/broadcast table (PlaceholderId, GroupName, GroupOrder, PlaceholderKey, DisplayName, DisplayOrder, IsActive, IsPersonal). | — |
+| `TCommunicationPlaceholderMap` | Internal communication/broadcast table (MapId, CommunicationId, PlaceholderKey, Source, IsRemoved, CreatedBy, CreatedAt). | `dbo.TCommunication`, `dbo.TCommunicationPlaceholder` |
+| `TCommunicationRecipient` | Internal communication/broadcast table (RecipientId, CommunicationId, EmployeeId, EmailAddress, RecipientType, EmailQueueId, Status, FailureReason). | `dbo.TCommunication` |
+| `TCommunicationTemplate` | Internal communication/broadcast table (TemplateId, EmployerId, CategoryId, TemplateName, Subject, Body, IsActive, IsDeleted). | `dbo.TCommunicationCategory` |
+| `TCommunicationTemplate_History` | History/audit rows for TCommunicationTemplate_ changes (HistoryID, TemplateId, EmployerId, CategoryId, TemplateName, Subject, Body, IsActive). | — |
+| `TCommunicationTemplateAttachment` | Internal communication/broadcast table (TemplateAttachmentId, TemplateId, FileId, IsDeleted, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt). | `dbo.TCommunicationTemplate`, `dbo.TCommunicationFile` |
 | `TComp_OffRequestByEmployee` | Employee compensatory-off requests recording worked date, days claimed, status, and approval comments. | `TEmployee` |
 | `TComp_OffRequestByEmployee_History` | Audit/history mirror of TComp_OffRequestByEmployee capturing prior versions of comp-off requests. | — |
 | `TCompensationStructure` | Named compensation structures per employer listing associated salary component IDs and currency. | — |
@@ -519,6 +564,7 @@ columns from — these are marked "(unparsed)".
 | `TDesignationBasedLeave` | Configures leave entitlement (number of leaves) allocated per designation/designation grouping. | — |
 | `TDeviceInvalidLoginAttemptDetails` | Logs invalid/failed device login attempts by employee with device ID and reason. | `TUsers` |
 | `TDisciplineDetails` | Records employee disciplinary actions including offence type, punishment, and interdiction details. | `TEmployee` |
+| `tDocSequenceNumberGenerator` | Table tDocSequenceNumberGenerator with columns including DocSequenceNumberGeneratorId, EmployerId, SequenceType, LastSequenceNumber, CreatedDate, UpdatedDate. | — |
 | `TDocumentAttestation` | Records attestation events for employee documents with attestation date. | — |
 | `TDocumentGroup` | Groups documents together, e.g. for associating videos/files under a shared document group. | `TDOCUMENTS` |
 | `TDocumentPaths` | Maps a transaction/record to its stored document file path and type. | — |
@@ -616,6 +662,8 @@ columns from — these are marked "(unparsed)".
 | `TEmployeeDetail_Fields_History` | Audit/history mirror of TEmployeeDetail_CustomFieldsValues capturing prior field value versions. | — |
 | `TEmployeeDetail_Section` | Master list of employee detail form sections/tabs with DML and audit column mapping metadata. | — |
 | `TEmployeeDetail_Section_Category` | Junction table linking employee detail sections to their categories. | — |
+| `TEmployeeDetail_SectionMinimum` | Table TEmployeeDetail_SectionMinimum with columns including EmployerId, SectionId, MinimumRecords, UpdatedBy, UpdatedDate. | — |
+| `TEmployeeDetail_SectionMinimumHistory` | History/audit rows for TEmployeeDetail_SectionMinimum changes (HistoryId, EmployerId, SectionId, OldValue, NewValue, ModifiedBy, ModifiedDate). | — |
 | `TEmployeeDetail_Segment` | Master list of top-level segments grouping employee detail categories. | — |
 | `Temployeedetail_Staging_Employee_creation` | Staging table holding new-employee onboarding data (personal, payroll, tax) pending creation into HRMS. | — |
 | `TEmployeeDetail_Upload` | Tracks bulk employee-detail upload batches with validation/processing status and audit fields. | — |
@@ -637,6 +685,7 @@ columns from — these are marked "(unparsed)".
 | `TEmployeeFamilyDetails_history` | Audit/history mirror of TEmployeeFamilyDetails capturing prior versions of rows. | — |
 | `TEmployeeFutureInfo` | Staged future employment/job-assignment details for an employee pending an effective date change. | — |
 | `TEmployeeGeoAttendance` | Records geo-tagged attendance sessions for an employee with start/end time and approval status. | — |
+| `TEmployeeGeoFence` | Table TEmployeeGeoFence with columns including EmployeeGeoFenceId, EmployerId, EmployeeId, GeoFenceId, IsActive, CreatedBy, CreatedDate, UpdatedBy. | — |
 | `TEmployeeGoalSettingReviewLevelMaster` | Master list of employee role-based review levels used in goal-setting/appraisal workflows. | — |
 | `TEmployeeHistory` | Audit/history mirror of the core employee profile table capturing prior versions of personal data. | — |
 | `TEmployeeHomePagePreferences` | Stores an employee's selected dashboard/home-page widget preferences. | — |
@@ -657,6 +706,7 @@ columns from — these are marked "(unparsed)".
 | `TEmployeePictures` | Stores employee profile photo binary data. | `TEmployee` |
 | `TEmployeePreviousEmploymentDetails` | Records an employee's prior employment year-to-date gross pay and tax (PAYE) figures. | `TEmployee` |
 | `TEmployeeQualificationInfo` | Records an employee's educational qualifications, institution, discipline, and sponsorship details. | `TEmployee`, `TQualificationName` |
+| `TEmployeeReactivationHistory` | History/audit rows for TEmployeeReactivation changes (ReactivationHistoryId, EmployeeId, ReactivatedBy, ReactivationDate, ReactivationComment, ChangedBy, ChangedOn, CreatedDateUtcTime). | `TEmployee` |
 | `TEmployeeRoaster` | Monthly shift roster header assigning an employee to a shift group/business unit for a date range. | — |
 | `TEmployeeRoasterDetails` | Day-level shift roster assignments for an employee including shift start/end times. | — |
 | `TEmployeeRoasterDetails_43` | Snapshot/backup variant of TEmployeeRoasterDetails with identical shift-assignment structure. | — |
@@ -743,6 +793,9 @@ columns from — these are marked "(unparsed)".
 | `THrmsCustomer` | Customer/tenant master record for the HRMS licensing system, including contact and parent customer info. | — |
 | `THrmsLicenseUser` | License user accounts mapped to customers, storing login credentials and auth tokens for HRMS access. | — |
 | `THrmsModules` | Master list of licensable HRMS application modules with display order and notification flag. | — |
+| `THrmstoHiveEmployeePushHistory` | History/audit rows for THrmstoHiveEmployeePush changes (HistoryId, RunId, EmployeeId, EmployerId, UUID, Emp_ID, EmployeeName, PersonalTitle). | — |
+| `THrmstoHiveStaging` | HRMS-to-Hive sync staging/log table (RunId, EmployeeId, EmployerId, UUID, Emp_ID, EmployeeName, PersonalTitle, Gender). | — |
+| `THrmstoHiveSyncJobLog` | HRMS-to-Hive sync staging/log table (RunId, WindowStart, WindowEnd, Status, RecordsReturned, CreatedDate, CompletedDate, RunId). | — |
 | `TIncomeTaxCategoryType` | Category types under an income tax section, used for tax declaration classification. | — |
 | `TIncomeTaxSection` | Master list of income tax sections (e.g. statutory deduction sections) with limits and amounts per employer. | — |
 | `TIncomeTaxSectionCategoryDet` | Detail categories and limits within an income tax section for tax exemption calculations. | — |
@@ -780,8 +833,8 @@ columns from — these are marked "(unparsed)".
 | `TLeaveTypeMaster` | Master configuration of leave types defining rules like cancellation, encashment, half-day, and eligibility. | — |
 | `TLeaveTypeMaster_History` | Audit/history mirror of TLeaveTypeMaster capturing prior versions of leave type configuration. | — |
 | `TLeaveTypeRules` | Accrual/credit rules per leave type, including frequency, pro-rata, rounding, and scheduling of credit runs. | — |
-| `TLeaveTypeRules_History` | Audit/history mirror of TLeaveTypeRules capturing prior versions of leave accrual rules. | — |
 | `tLeaveTypeRules_Abbrevation` | Lookup of leave-type rule column names to storage values and abbreviation descriptions (inferred; spelling is the script's). | — |
+| `TLeaveTypeRules_History` | Audit/history mirror of TLeaveTypeRules capturing prior versions of leave accrual rules. | — |
 | `TLeaveTypes` | Simple lookup list of leave type names and active status. | — |
 | `TLicenseEmailTemplate` | Email templates (subject/body/from/cc) used for license-related notifications. | — |
 | `TLicenseInsight` | Open/closed customer-license insight rows (rule, employer, severity, usage metrics, notify count); unique on open `DedupeKey`. | — |
@@ -822,6 +875,7 @@ columns from — these are marked "(unparsed)".
 | `TMinorField` | Master list of academic minor fields of study, scoped per employer. | — |
 | `TMLanguages` | Master lookup list of language keys and descriptions used for localization. | — |
 | `TMMandatorySkills` | Mapping of mandatory skills required for a given job role. | `TMSkills`, `TTitle` |
+| `TMobileCustIdOtp` | Table TMobileCustIdOtp with columns including OtpId. | — |
 | `TMobileCustomer` | Mobile app tenant configuration storing service URLs, branding, and app version details per customer. | — |
 | `tmobilecustomer_bkp432023` | Dated backup snapshot of TMobileCustomer mobile tenant configuration. | — |
 | `TMobileNotification` | Registered mobile device push notification tokens per employee, by platform and batch. | `TEmployee`, `TEmployerDetails` |
@@ -840,6 +894,7 @@ columns from — these are marked "(unparsed)".
 | `TNewsAndEvents` | Company news and events posts with content, active/deleted status, and audit fields. | — |
 | `TNewsAndEvents_EmployeeDetails` | Tracks which employees have read a given news/events post. | — |
 | `tNoticePeriodTypes` | Master list of notice period type basis options, per employer. | — |
+| `TNotificationDescOverride` | Table TNotificationDescOverride with columns including EmployerId, NotificationName, Description. | — |
 | `TOfferLetterHeaderFooter` | Offer letter document template settings for header, footer, watermark images, and page margins. | `TEmployerDetails`, `TRRSDocumentTemplates` |
 | `ToptionalHoliday` | Configuration of optional/floating holiday allowances by year and calendar, per employer. | `TEmployerDetails` |
 | `TOptionalHolidayRequest` | Employee requests to take an optional holiday, with status, cancellation, and pullback tracking. | `THolidayMaster` |
@@ -870,6 +925,26 @@ columns from — these are marked "(unparsed)".
 | `TPMS_BulkUploadEmployeeReviewDetails` | Row-level detail of bulk-uploaded employee review data mapping employment numbers to employee IDs. | — |
 | `TPMS_EmployeeTrainingDetails` | Tracks training assignments for employees per appraisal cycle, category, topic, year and quarter. | — |
 | `TPMS_EmployeeTrainingHistory` | Audit/history mirror of TPMS_EmployeeTrainingDetails capturing prior training status, rating and actions. | — |
+| `TPMS_Feedback360Campaign` | 360-degree feedback campaign/domain table (CampaignId, EmployerId, CampaignName, CategoryCode, CustomCategoryName, StartDate, EndDate, StatusCode). | — |
+| `TPMS_Feedback360Campaign_DefaultNominationModel` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Campaign_LastWizardStep` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Campaign_LastWizardStep9` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Campaign_Period` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Campaign_StrengthThreshold` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360DevelopmentPlan` | 360-degree feedback campaign/domain table (DevelopmentPlanId, CampaignId, ParticipantId, CreatedByEmployeeId, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Participant` |
+| `TPMS_Feedback360ExternalToken` | 360-degree feedback campaign/domain table (ExternalTokenId, ReviewerId, TokenHash, ExpiresOn, UsedDate, IssuedCount, LastIssuedDate, CreatedBy). | `dbo.TPMS_Feedback360Reviewer` |
+| `TPMS_Feedback360ExternalToken_Login` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Nomination` | 360-degree feedback campaign/domain table (NominationId, CampaignId, ParticipantId, ReviewerRoleCode, NomineeEmployeeId, StatusCode, AddedByRoleCode, SubmittedDate). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Participant`, `dbo.TPMS_Feedback360Reviewer` |
+| `TPMS_Feedback360Nomination_External` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Notification` | 360-degree feedback campaign/domain table (NotificationId, EmployerId, CampaignId, RecipientEmployeeId, RecipientRoleCode, MessageText, TriggerCode, ActionTypeCode). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Reviewer` |
+| `TPMS_Feedback360Participant` | 360-degree feedback campaign/domain table (ParticipantId, CampaignId, EmployeeId, BusinessUnitId, BusinessUnitName, IsIncluded, CreatedBy, CreatedDate). | `dbo.TPMS_Feedback360Campaign` |
+| `TPMS_Feedback360Participant_IsAddedAfterLaunch` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Participant_Release` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Question` | 360-degree feedback campaign/domain table (QuestionId, CampaignId, QuestionTypeCode, CompetencyId, QuestionText, QuestionDescription, SortOrder, IsActive). | `dbo.TPMS_Feedback360Campaign` |
+| `TPMS_Feedback360Reviewer` | 360-degree feedback campaign/domain table (ReviewerId, CampaignId, ParticipantId, ReviewerRoleCode, ReviewerEmployeeId, ExternalName, ExternalEmail, ManagerTypeCode). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Participant` |
+| `TPMS_Feedback360Reviewer_Reminder` | 360-degree feedback campaign/domain table (unparsed). | — |
+| `TPMS_Feedback360Submission` | 360-degree feedback campaign/domain table (SubmissionId, CampaignId, ParticipantId, ReviewerId, StatusCode, SubmittedDate, CreatedDate, ModifiedDate). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Participant`, `dbo.TPMS_Feedback360Reviewer` |
+| `TPMS_Feedback360Visibility` | 360-degree feedback campaign/domain table (VisibilityId, CampaignId, ParticipantId, SettingKey, IsVisible, CreatedBy, CreatedDate, ModifiedBy). | `dbo.TPMS_Feedback360Campaign`, `dbo.TPMS_Feedback360Participant` |
 | `TPMS_GoalSettingReviewFrequency` | Defines review frequency schedule and multi-level form submission deadlines for a goal-setting cycle. | — |
 | `TPMS_TEmployeeGoalSections` | Defines weighted sections and optional custom fields used in employee goal-setting forms. | — |
 | `TPMS_TrainingRecComments` | Stores rating comments recorded against an employee's training recommendation. | — |
@@ -939,10 +1014,20 @@ columns from — these are marked "(unparsed)".
 | `tPoisePayrollHrMediclaimNomineeDetails` | Mediclaim (health insurance) nominee details per employee synced to Poise payroll. | — |
 | `tPoisePayrollNomineeDetails` | General insurance/benefit nominee details per employee synced to Poise payroll. | — |
 | `tPoisePayrollPastEmploymentDetails` | Employee's previous employment history records synced to the Poise payroll system. | — |
+| `TPolicy` | Policy/rule engine table (PolicyId, ModuleCode, PolicyType, Statement, ObjectType, PermissionCode, Version, UpdatedAt). | — |
 | `TPolicyDocument` | Company policy documents with version, activation date, and upload metadata. | — |
+| `TPolicyEnforcement` | Policy/rule engine table (PolicyId, EnforcingSystem, Status, SyncedVersion, Evidence, Note, PolicyId, EnforcingSystem). | — |
 | `TProcessBulkUploadRequest` | Tracks completion status of a bulk upload processing request. | — |
 | `TProcessedBatchResult` | Per-batch results and status of a processed bulk employee data upload. | `TEmployeeDetail_Upload_Section` |
 | `TProductLocationType` | Lookup of product/asset location types. | — |
+| `TProfileCompletionAsk` | Profile-completion nudge/cycle table (AskId, EmployerId, EmployeeId, Source, CycleId, Status, Reason, AnchorDate). | — |
+| `TProfileCompletionCycle` | Profile-completion nudge/cycle table (CycleId, EmployerId, CycleType, Label, StartDate, LastEmailDay, Status, Frequency). | — |
+| `TProfileCompletionFirstLoginDecision` | Profile-completion nudge/cycle table (EmployeeId, EmployerId, Decision, DecidedOn, FirstLoginDate). | — |
+| `TProfileCompletionPendingItem` | Profile-completion nudge/cycle table (PendingItemId, AskId, ItemsJson). | — |
+| `TProfileCompletionSendLedger` | Profile-completion nudge/cycle table (AskId, SendKind, SentOn). | — |
+| `TProfileCompletionSettingAudit` | Profile-completion nudge/cycle table (AuditId, EmployerId, Block, FieldName, OldValue, NewValue, ChangedBy, ChangedOnUtc). | — |
+| `TProfileCompletionSettings` | Profile-completion nudge/cycle table (EmployerId, FirstLoginEnabled, FirstLoginMode, FirstLoginConfirmWhileMissing, FirstLoginReminderCount, FirstLoginGapDays, FirstLoginEscalate, FirstLoginEscalateTo). | — |
+| `TProfileCompletionSuppression` | Profile-completion nudge/cycle table (EmployerId, Block, RuleCode, IsEnabled, DayValue). | — |
 | `TProjectConfDetails` | Project configuration details including code, dates, work location, and site allowance amount. | — |
 | `TPublicHolidays` | Public holiday calendar entries by year and date. | — |
 | `TQualificationLevel` | Lookup of education qualification levels defined per employer. | — |
@@ -956,11 +1041,13 @@ columns from — these are marked "(unparsed)".
 | `TRecruiter` | Maps employees designated as recruiters, per employer. | — |
 | `TRecruitmentAdminMaster` | Master list of employees assigned as recruitment module administrators. | — |
 | `TRecruitmentClaim_Permission` | Permission flags (role-based BU access, retained access rights) for a recruitment claim assignment. | — |
+| `TRecruitmentCompanySetting` | Table TRecruitmentCompanySetting with columns including EmployerId, AdminMasterFullAccess, AdminRolesFullAccess, ManagersAllBUs, EmployerId. | — |
 | `TRecruitmentNotifications` | Recruitment workflow notifications sent to managers for approval requests. | — |
 | `tref_candidate_status` | Reference lookup of candidate status values and hierarchy, per employer. | — |
 | `tref_candidate_status_custom` | Employer-specific customizations/overrides of candidate status reference values. | — |
 | `tref_rrs_excelConfig` | Reference configuration of Excel import columns (row name, mandatory, max length) for recruitment RRS. | — |
 | `tref_rrs_excelConfig_custom` | Employer-specific customization of the recruitment RRS Excel import column configuration. | — |
+| `TRefreshLog` | Table TRefreshLog with columns including RefreshId, StartedAt, FinishedAt, Status, PrincipalRows, ScopeRows, RelPersonRows, PolicyVersions. | — |
 | `TRegisterAssets` | Company asset register recording purchase, vendor, warranty, and assignment details of physical assets. | — |
 | `TRegisterAssets_History` | Audit/history mirror of TRegisterAssets capturing prior versions of asset records. | — |
 | `tReligion` | Lookup of religion values available for employee profiles, per employer. | — |
@@ -974,6 +1061,7 @@ columns from — these are marked "(unparsed)".
 | `TResignationDetails` | Detailed resignation/separation record for an employee including dates, notice period, and approval status. | `TEmployee`, `TResignation`, `TSeparationType` |
 | `TResignationDetails_History` | Audit/history mirror of TResignationDetails capturing prior versions of resignation records. | — |
 | `TRestrictEmpForAttendanceNotification` | List of employees excluded from receiving attendance notifications, per employer. | `TEmployee`, `TEmployerDetails` |
+| `TRestrictionType` | Policy/rule engine table (Restriction, ObjectType, Description, Restriction). | — |
 | `TRoleBasePagesAccess` | Maps roles/employees to accessible application pages. | `TEmployee`, `TModulePages` |
 | `TRoleBasePagesAccess_Arc` | Archive mirror of TRoleBasePagesAccess capturing prior role-to-page access records. | — |
 | `tRoleBusinessUnitMapping` | Maps security roles to the business units they are scoped to. | — |
@@ -1060,12 +1148,15 @@ columns from — these are marked "(unparsed)".
 | `TRRSStatus` | Master of status values used on recruitment (RRS) dashboards, ordered by sequence. | — |
 | `TRRSTempBudgetSourceDetails` | Funding/donor/project budget source details allocated to a recruitment requisition position. | — |
 | `TRRStransactionDetails` | Transaction log of recruiter assignment and status changes on a recruitment requisition (RRS). | `TRRSDetails` |
+| `TRule` | Policy/rule engine table (RuleId, RulePurpose, ObjectType, EmployerId, AssignedToType, AssignedToValue, AllRecords, RecordInMyBU). | — |
+| `TRuleChangeLog` | Policy/rule engine table (ChangeId, ChangedAt, ChangedBy, EmployeeId, Action, RuleId, PolicyId, PolicyVersion). | — |
 | `TSaralEmployeeDataMapping` | Mapping of employees to branch/leave/salary/attendance config IDs for sync with external Saral system. | — |
 | `TScheduleDeductionType` | Master list of payroll deduction types used in scheduling. | — |
 | `TScheduleInterview` | Scheduled exit/resignation-related interview entries for an employee. | `TEmployee` |
 | `TSCHEDULERCONFIGURATION` | Configuration settings for automated schedulers, including data reconciliation and employee restrictions. | — |
 | `TSchedulers` | Definitions of recurring/scheduled jobs (hourly, daily, weekly, monthly, yearly) with next-run and status tracking. | `TEmployerDetails`, `TJobSchedulerMaster` |
 | `TSchedulerTransactions` | Execution log of individual scheduler runs, including status, errors and timing. | `TSchedulers` |
+| `TSchemaVersion` | Table TSchemaVersion with columns including ScriptVersion, AppliedAt, AppliedBy, Notes, ScriptVersion. | — |
 | `TSecondaryActivityOwnerRole` | Master of roles designated as secondary owners of activities/tasks. | — |
 | `TSEP_SetupAutoExitInterview` | Configuration for automatically triggering exit interviews after resignation based on days and mapping rules. | — |
 | `TSEP_SetupAutoExitInterviewMappingForBU` | Business unit mapping for an auto exit-interview setup rule. | — |
@@ -1124,6 +1215,21 @@ columns from — these are marked "(unparsed)".
 | `TWorkflowManagement` | Master approval workflow definitions including routing levels, mapped pages, and workflow tree structure. | `THrmsModules` |
 | `TWorkflowManagement_History` | Audit/history mirror of TWorkflowManagement capturing prior workflow definition changes. | — |
 | `TWorkflowManagementArc` | Archive table for TWorkflowManagement retaining deleted or superseded workflow definitions. | `THrmsModules` |
+| `TWorkforceAssignmentMethod` | Workforce onboarding/task table (AssignmentMethodID, Code, DisplayName, DisplayOrder, IsActive, CreatedBy, CreatedDate, UpdatedBy). | — |
+| `TWorkforceJoiner` | Workforce onboarding/task table (JoinerID, EmployerId, JoinerName, Email, DateOfJoining, BaseLocationId, BusinessUnitId, WorkLocationId). | — |
+| `TWorkforceJoinerTask` | Workforce onboarding/task table (JoinerTaskID, JoinerID, SourceTemplateTaskID, TaskCategoryID, TaskName, TaskDescription, Phase, Priority). | — |
+| `TWorkforceJoinerTaskAssignee` | Workforce onboarding/task table (JoinerTaskAssigneeID, JoinerTaskID, EmployeeId, IsActive, CreatedBy, CreatedDate, UpdatedBy, Updatedate). | — |
+| `TWorkforceJoinerTaskHistory` | History/audit rows for TWorkforceJoinerTask changes (JoinerTaskHistoryID, JoinerTaskID, EventType, EventLabel, EventDetail, OldStatusCode, NewStatusCode, IsBulkUpdate). | — |
+| `TWorkforceMiscellaneousSetting` | Workforce onboarding/task table (WFMiscSettingID, EmployerId, DefaultJoinerView, GroupChecklistTasksBy, RowDensity, IsActivityAlertsRailVisible, IsActive, CreatedBy). | — |
+| `TWorkforceNotification` | Workforce onboarding/task table (NotificationID, EmployerId, RecipientEmployeeId, Category, Title, Body, RelatedJoinerID, RelatedJoinerTaskID). | — |
+| `TWorkforceReminderFrequency` | Workforce onboarding/task table (ReminderFrequencyID, Code, DisplayName, DisplayOrder, IsActive, CreatedBy, CreatedDate, UpdatedBy). | — |
+| `TWorkforceTaskCategory` | Workforce onboarding/task table (TaskCategoryID, EmployerId, TaskCategoryName, IsActive, CreatedBy, CreatedDate, UpdatedBy, Updatedate). | — |
+| `TWorkforceTaskLibrary` | Workforce onboarding/task table (TaskLibraryID, EmployerId, TaskCategoryID, TaskName, TaskDescription, Phase, Priority, OffsetDays). | — |
+| `TWorkforceTaskLibraryAssignee` | Workforce onboarding/task table (TaskLibraryAssigneeID, TaskLibraryID, EmployeeId, DisplayOrder, IsActive, CreatedBy, CreatedDate, UpdatedBy). | — |
+| `TWorkforceTaskTemplate` | Workforce onboarding/task table (TaskTemplateID, EmployerId, TemplateName, BaseLocationId, BusinessUnitId, WorkLocationId, DesignationId, EmploymentTypeId). | — |
+| `TWorkforceTaskTemplateTask` | Workforce onboarding/task table (TaskTemplateTaskID, TaskTemplateID, SourceLibraryTaskID, TaskCategoryID, TaskName, TaskDescription, Phase, Priority). | — |
+| `TWorkforceTaskTemplateTaskAssignee` | Workforce onboarding/task table (TaskTemplateTaskAssigneeID, TaskTemplateTaskID, EmployeeId, DisplayOrder, IsActive, CreatedBy, CreatedDate, UpdatedBy). | — |
+| `TWorkforceTemplateMappingSetting` | Workforce onboarding/task table (WFTemplateMappingSettingID, AutoAssignType, IsBaseLocation). | — |
 | `TWorkFromHomeRequest` | Employee work-from-home request records with dates, duration, status, and cancellation/pullback details. | — |
 | `TWorkfromHomeRequestDays` | Day-level breakdown of individual work-from-home dates linked to a WFH request. | — |
 | `UCC_Employee_Business_UnitDetails` | Reference/import list mapping employees to their business unit/department by name and email. | — |

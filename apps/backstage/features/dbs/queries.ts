@@ -29,6 +29,7 @@ import {
   type StoredProcedureExecutionResult,
 } from "@hrms/database-inspector";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   requireFeature,
@@ -239,7 +240,10 @@ export async function confirmExecuteProcedure(
   // includePlan is display-only and stays outside the signed confirm token.
   await requireFeature("dbs");
   const payload = verifyConfirmToken(token, procedureConfirmSchema);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: "execute-stored-procedure",
+    detail: { schema: payload.schema, name: payload.name },
+  });
   await assertSameEnvironment(payload.env);
   return executeStoredProcedure(await getInspectorConfig(payload.env), {
     schema: payload.schema,

@@ -7,6 +7,7 @@ import {
   setRoleLocationBu,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -100,7 +101,11 @@ export async function commitSetRoleLocationBu(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, setRoleLocationBuPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { roleId: payload.roleId },
+  });
 
   const after = await setRoleLocationBu(await getHrmsDb(), {
     employerId: payload.employerId,

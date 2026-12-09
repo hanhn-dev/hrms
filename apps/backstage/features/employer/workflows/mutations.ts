@@ -13,6 +13,7 @@ import {
   type WorkflowTree,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -153,7 +154,10 @@ export async function commitCreateWorkflowHeader(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, createHeaderPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const workflowId = await createWorkflowHeader(await getHrmsDb(), {
     ...toHeaderInput(payload),
     createdBy: getAuditUserId(),
@@ -216,7 +220,10 @@ export async function commitUpdateWorkflowHeader(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, updateHeaderPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await updateWorkflowHeader(await getHrmsDb(), {
     ...toHeaderInput(payload),
     workflowId: payload.workflowId,
@@ -279,7 +286,10 @@ export async function commitUpdateWorkflowTree(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, updateTreePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await updateWorkflowTree(await getHrmsDb(), {
     employerId: payload.employerId,
     workflowId: payload.workflowId,
@@ -342,7 +352,10 @@ export async function commitDecideChangeRequest(token: string): Promise<{
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, decideChangeRequestPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   const after = await decideChangeRequest(await getHrmsDb(), {
     employerId: payload.employerId,
     workflowId: payload.workflowId,

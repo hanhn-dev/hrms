@@ -353,3 +353,9 @@ SELECT
 FROM dbo.TEmployeeInfo
 WHERE EmployerId = 25
   AND dbo.FN_OnlyDigits(EmploymentNumber) IS NOT NULL;
+
+
+SELECT TOP 100 * FROM TEmployeeDetail_Section_Category
+SELECT TOP 100 * FROM TEmployeeDetail_Fields
+
+

@@ -7,6 +7,8 @@ declare module "next-auth" {
       roles: string[];
       isAdmin: boolean;
     } & DefaultSession["user"];
+    /** Set when the Microsoft access token could not be refreshed. */
+    error?: "RefreshTokenError";
   }
 
   interface User {
@@ -19,5 +21,9 @@ declare module "next-auth/jwt" {
   interface JWT {
     oid?: string;
     roles?: string[];
+    accessToken?: string;
+    refreshToken?: string;
+    expiresAt?: number;
+    error?: "RefreshTokenError";
   }
 }

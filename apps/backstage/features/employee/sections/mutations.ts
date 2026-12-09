@@ -12,6 +12,7 @@ import {
   sectionTableSupportsDelete,
 } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -220,7 +221,11 @@ export async function commitUpsertSectionRecordAction(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, upsertPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { sectionId: payload.sectionId },
+  });
   await assertClientAndDbRules({
     employerId: payload.employerId,
     employmentNumber: payload.employmentNumber,
@@ -309,7 +314,11 @@ export async function commitDeleteSectionRecordAction(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, deletePayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+    detail: { sectionId: payload.sectionId },
+  });
   const result = await commitDeleteSectionRecord(await getHrmsDb(), {
     employerId: payload.employerId,
     employmentNumber: payload.employmentNumber,

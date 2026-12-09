@@ -1,6 +1,11 @@
 export { createHrmsDb, checkDatabase, type HrmsDb } from "./shared/client";
 export { captureQueryScript, queryCaptureGeneration, type CapturedQuery } from "./shared/query-script";
-export { hrmsDbConfigSchema, toMssqlConfig, type HrmsDbConfig } from "./shared/config";
+export {
+  HRMS_BACKSTAGE_APP_NAME,
+  hrmsDbConfigSchema,
+  toMssqlConfig,
+  type HrmsDbConfig,
+} from "./shared/config";
 export { asIso } from "./shared/iso";
 export {
   likeContains,

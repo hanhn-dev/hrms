@@ -18,4 +18,13 @@ describe("forbiddenMessage", () => {
     assert.equal(message.title, "You don't have access to that page.");
     assert.match(message.body, /signed in as Ada/);
   });
+
+  it("names Outlook mail and Backstage.Outlook", () => {
+    const message = forbiddenMessage("outlook", {
+      name: "Ada",
+      email: "ada@contoso.com",
+    });
+    assert.equal(message.title, "You don't have access to Outlook mail.");
+    assert.match(message.body, /Backstage\.Outlook/);
+  });
 });

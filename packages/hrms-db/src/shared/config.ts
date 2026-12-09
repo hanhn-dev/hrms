@@ -18,6 +18,9 @@ export const hrmsDbConfigSchema = z.union([connectionStringSchema, partsSchema])
 
 export type HrmsDbConfig = z.infer<typeof hrmsDbConfigSchema>;
 
+/** Shown in SQL Server APP_NAME() / Extended Events client_app_name. */
+export const HRMS_BACKSTAGE_APP_NAME = "HRMS.Backstage";
+
 export type HrmsMssqlConfig = {
   server: string;
   port: number;
@@ -29,6 +32,8 @@ export type HrmsMssqlConfig = {
   options: {
     encrypt: boolean;
     trustServerCertificate: boolean;
+    /** Tedious/mssql Application Name for session attribution. */
+    appName: string;
   };
   pool: {
     max: number;
@@ -46,6 +51,7 @@ const MSSQL_DEFAULTS = {
     min: 0,
     idleTimeoutMillis: 30_000,
   },
+  appName: HRMS_BACKSTAGE_APP_NAME,
 } as const;
 
 function withDriverDefaults(
@@ -89,6 +95,10 @@ function parseConnectionString(connectionString: string): HrmsMssqlConfig {
         encrypt: (params.encrypt ?? "true").toLowerCase() === "true",
         trustServerCertificate:
           (params.trustservercertificate ?? "false").toLowerCase() === "true",
+        appName:
+          params["application name"] ??
+          params.appname ??
+          MSSQL_DEFAULTS.appName,
       },
     });
   }
@@ -116,6 +126,8 @@ function parseConnectionString(connectionString: string): HrmsMssqlConfig {
       encrypt: (ado.encrypt ?? "false").toLowerCase() === "true",
       trustServerCertificate:
         (ado.trustservercertificate ?? "true").toLowerCase() === "true",
+      appName:
+        ado["application name"] ?? ado.appname ?? MSSQL_DEFAULTS.appName,
     },
   });
 }
@@ -134,6 +146,7 @@ export function toMssqlConfig(input: HrmsDbConfig): HrmsMssqlConfig {
     options: {
       encrypt: config.encrypt ?? false,
       trustServerCertificate: config.trustServerCertificate ?? true,
+      appName: MSSQL_DEFAULTS.appName,
     },
   });
 }

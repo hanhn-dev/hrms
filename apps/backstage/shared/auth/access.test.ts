@@ -62,8 +62,12 @@ describe("canAccess", () => {
     assert.equal(canAccess([], "employers"), false);
     assert.equal(canAccess(["Backstage.Azure"], "azure"), true);
     assert.equal(canAccess(["Backstage.Azure"], "employers"), false);
+    assert.equal(canAccess(["Backstage.Outlook"], "outlook"), true);
+    assert.equal(canAccess(["Backstage.Outlook"], "azure"), false);
     assert.equal(canAccess([ADMIN_ROLE], "dbs"), true);
     assert.equal(canAccess([ADMIN_ROLE], "guides"), true);
+    assert.equal(canAccess([ADMIN_ROLE], "outlook"), true);
+
   });
 });
 
@@ -73,7 +77,11 @@ describe("featureForPath", () => {
     assert.equal(featureForPath("/employers/4/roles"), "employers");
     assert.equal(featureForPath("/dbs"), "dbs");
     assert.equal(featureForPath("/api/azure/roadmap"), "azure");
+    assert.equal(featureForPath("/outlook"), "outlook");
+    assert.equal(featureForPath("/outlook/mail"), "outlook");
+    assert.equal(featureForPath("/api/outlook/search"), "outlook");
     assert.equal(featureForPath("/docs/guides/proposals"), "guides");
+
     assert.equal(featureForPath("/docs/guides/proposals/abc"), null);
     assert.equal(featureForPath("/api/guides/proposals", "GET"), "guides");
     assert.equal(featureForPath("/api/guides/proposals", "POST"), null);
@@ -120,6 +128,7 @@ describe("decideAccess", () => {
       ["/employers", "employers"],
       ["/dbs/canvas", "dbs"],
       ["/azure/board", "azure"],
+      ["/outlook", "outlook"],
       ["/docs/guides/proposals", "guides"],
     ] as const) {
       assert.equal(

@@ -2,6 +2,7 @@ const AREAS = {
   employers: { label: "Console", role: "Backstage.Employers" },
   dbs: { label: "Db Studio", role: "Backstage.Dbs" },
   azure: { label: "Azure DevOps", role: "Backstage.Azure" },
+  outlook: { label: "Outlook mail", role: "Backstage.Outlook" },
   guides: { label: "Proposal review", role: "Backstage.Admin" },
 } as const;
 

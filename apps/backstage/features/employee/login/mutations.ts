@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { listUnlockPreview, resetUserPassword, unlockUserAccount } from "@hrms/db";
 import {
+  assertCommitWritesEnabled,
   assertWritesEnabled,
   createConfirmToken,
   getAuditUserId,
@@ -59,7 +60,10 @@ export async function commitUnlockAccount(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, unlockPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await unlockUserAccount(await getHrmsDb(), {
     employeeId: payload.employeeId,
     employerId: payload.employerId,
@@ -119,7 +123,10 @@ export async function commitResetPassword(
   await requireFeature("employers");
   const payload = verifyConfirmToken(token, resetPasswordPayloadSchema);
   await assertSameEnvironment(payload.env);
-  assertWritesEnabled(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
   await resetUserPassword(await getHrmsDb(), {
     employeeId: payload.employeeId,
     employerId: payload.employerId,

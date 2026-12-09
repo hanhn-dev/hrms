@@ -59,3 +59,6 @@ apps/backstage/content/azure/_git-branch-defaults/
 
 # Backstage local SQLite stores (operator-console-only state, e.g. pull request "done" marks)
 apps/backstage/.data/
+
+# Backstage gated-write Entra attribution log (DEV forensics; not an HRMS table)
+apps/backstage/.operator-writes/

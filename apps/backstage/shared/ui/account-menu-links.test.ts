@@ -20,6 +20,7 @@ describe("accountMenuLinks", () => {
         { key: "wiki", label: "Wiki", href: "/wiki" },
         { key: "dbs", label: "Data Builder Studio", href: "/dbs" },
         { key: "azure", label: "Azure DevOps", href: "/azure" },
+        { key: "outlook", label: "Outlook mail", href: "/outlook" },
         { key: "flows", label: "Flows", href: "/flows" },
         { key: "settings", label: "Settings", href: "/settings" },
       ],
@@ -41,6 +42,10 @@ describe("accountLinksForRoles", () => {
     assert.deepEqual(
       accountLinksForRoles(["Backstage.Azure"]).map((link) => link.href),
       ["/docs", "/wiki", "/azure", "/flows", "/settings"],
+    );
+    assert.deepEqual(
+      accountLinksForRoles(["Backstage.Outlook"]).map((link) => link.href),
+      ["/docs", "/wiki", "/outlook", "/flows", "/settings"],
     );
     assert.equal(
       accountLinksForRoles(["Backstage.Admin"]).length,

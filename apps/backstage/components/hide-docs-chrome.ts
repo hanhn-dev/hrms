@@ -6,9 +6,11 @@ export function hideDocsChrome(pathname: string): boolean {
     pathname.startsWith("/dbs/") ||
     pathname === "/azure" ||
     pathname.startsWith("/azure/") ||
-  pathname === "/login" ||
-  pathname.startsWith("/login/") ||
-  pathname === "/forbidden" ||
-  pathname.startsWith("/forbidden/")
-);
+    pathname === "/outlook" ||
+    pathname.startsWith("/outlook/") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/forbidden" ||
+    pathname.startsWith("/forbidden/")
+  );
 }

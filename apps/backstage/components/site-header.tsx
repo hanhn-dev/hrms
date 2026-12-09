@@ -55,6 +55,9 @@ export function SiteHeader(): React.JSX.Element {
         {showFeature("azure") ? (
           <OpsNavLink href="/azure">Azure DevOps</OpsNavLink>
         ) : null}
+        {showFeature("outlook") ? (
+          <OpsNavLink href="/outlook">Outlook</OpsNavLink>
+        ) : null}
         <Link
           className="shrink-0 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           href="/flows"

@@ -22,6 +22,7 @@ troubleshooting/
   access-right-management/ # RoleManagement.aspx: roles, user assignment, extra grants
   travel-and-expense/     # Claims, advances, expense requests
   fields/                 # TEmployeeDetail_Fields dynamic dropdown query failures
+  dev-attribution/        # DEV shared-login forensics (Extended Events + hostname roster)
 ```
 
 Add a new feature folder when a cluster of scripts does not fit the areas above.
