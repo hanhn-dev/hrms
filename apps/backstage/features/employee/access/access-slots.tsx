@@ -1,5 +1,6 @@
 import { Card } from "antd";
 import { AccessActions } from "@/features/employee/access/access-actions";
+import { AllEmployeesCard } from "@/features/employee/access/all-employees-card";
 import { AccessTreesTabs } from "@/features/employee/access/access-trees-tabs";
 import { LocationBuScopeCard } from "@/features/employee/access/location-bu-scope-card";
 import { getEmployeeAccess } from "@/features/employee/access/queries";
@@ -29,6 +30,12 @@ export async function EmployeeAccessSlot({
           writesEnabled={writesEnabled}
         />
       </Card>
+      <AllEmployeesCard
+        access={access.allEmployees}
+        employerId={employerId}
+        employmentNumber={employmentNumber}
+        writesEnabled={writesEnabled}
+      />
       <LocationBuScopeCard
         employerId={employerId}
         scope={access.locationBuScope}

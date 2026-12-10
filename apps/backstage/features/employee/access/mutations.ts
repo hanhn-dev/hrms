@@ -2,11 +2,15 @@
 
 import { z } from "zod";
 import {
+  allEmployeesAccessPreviewRows,
   assignUserRole,
+  getAllEmployeesAccess,
+  grantAllEmployeesAccess,
   grantRevokeUserAccess,
   listUserPageRows,
   listUserRolePreview,
   menuIdsForGrant,
+  revokeAllEmployeesAccess,
 } from "@hrms/db";
 import {
   assertCommitWritesEnabled,
@@ -45,6 +49,24 @@ const grantRevokePayloadSchema = z.object({
       isEditable: z.enum(["Y", "N"]),
     }),
   ),
+});
+
+const grantAllEmployeesPayloadSchema = z.object({
+  action: z.literal("grant-all-employees"),
+  env: z.string().min(1),
+  employerId: z.number().int().positive(),
+  employmentNumber: z.string().min(1),
+  employeeId: z.number().int().positive(),
+  roleId: z.number().int().positive(),
+});
+
+const revokeAllEmployeesPayloadSchema = z.object({
+  action: z.literal("revoke-all-employees"),
+  env: z.string().min(1),
+  employerId: z.number().int().positive(),
+  employmentNumber: z.string().min(1),
+  employeeId: z.number().int().positive(),
+  roleId: z.number().int().positive(),
 });
 
 export async function previewAssignRole(input: {
@@ -200,5 +222,135 @@ export async function commitGrantRevokeUserPages(
       menuIds: payload.menuIds,
     }),
     note: "User must log out and back in (Session[HRMS_MENU]).",
+  };
+}
+
+export async function previewGrantAllEmployees(input: {
+  employerId: number;
+  employmentNumber: string;
+}): Promise<{
+  token: string;
+  preview: Array<Record<string, unknown>>;
+  note?: string;
+}> {
+  await requireFeature("employers");
+  const env = await getSelectedEnvironment();
+  assertWritesEnabled(env);
+  const identity = await requireResolvedEmployee(
+    input.employerId,
+    input.employmentNumber,
+  );
+  if (identity.roleId == null) {
+    throw new Error("Employee has no role. Assign a role first.");
+  }
+  const access = await getAllEmployeesAccess(await getHrmsDb(), {
+    employerId: input.employerId,
+    roleId: identity.roleId,
+    employeeId: identity.employeeId,
+  });
+  if (!access.roleHasMyDetailsPage) {
+    throw new Error(
+      "Role does not have My Details (MenuId 5) in TRolePagesMapping. Grant the menu on the role first.",
+    );
+  }
+  return {
+    token: createConfirmToken({
+      action: "grant-all-employees",
+      env,
+      employerId: input.employerId,
+      employmentNumber: input.employmentNumber,
+      employeeId: identity.employeeId,
+      roleId: identity.roleId,
+    }),
+    preview: allEmployeesAccessPreviewRows(access),
+    note:
+      "Adds this EmployeeId to TRollWisePageAccess for My Details tab 59 (Employee Summary / All Employees). Shared role row — only this id is appended. Sets Active and Inactive to Y when both are N. User must log out and back in.",
+  };
+}
+
+export async function commitGrantAllEmployees(
+  token: string,
+): Promise<{ after: Array<Record<string, unknown>>; note?: string }> {
+  await requireFeature("employers");
+  const payload = verifyConfirmToken(token, grantAllEmployeesPayloadSchema);
+  await assertSameEnvironment(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
+  const after = await grantAllEmployeesAccess(await getHrmsDb(), {
+    employerId: payload.employerId,
+    roleId: payload.roleId,
+    employeeId: payload.employeeId,
+    createdBy: getAuditUserId(),
+  });
+  return {
+    after: allEmployeesAccessPreviewRows(after),
+    note: "All Employees access updated. User must log out and back in.",
+  };
+}
+
+export async function previewRevokeAllEmployees(input: {
+  employerId: number;
+  employmentNumber: string;
+}): Promise<{
+  token: string;
+  preview: Array<Record<string, unknown>>;
+  note?: string;
+}> {
+  await requireFeature("employers");
+  const env = await getSelectedEnvironment();
+  assertWritesEnabled(env);
+  const identity = await requireResolvedEmployee(
+    input.employerId,
+    input.employmentNumber,
+  );
+  if (identity.roleId == null) {
+    throw new Error("Employee has no role.");
+  }
+  const access = await getAllEmployeesAccess(await getHrmsDb(), {
+    employerId: input.employerId,
+    roleId: identity.roleId,
+    employeeId: identity.employeeId,
+  });
+  if (!access.employeeListed) {
+    throw new Error(
+      "This employee is not listed on the role’s All Employees (tab 59) row.",
+    );
+  }
+  return {
+    token: createConfirmToken({
+      action: "revoke-all-employees",
+      env,
+      employerId: input.employerId,
+      employmentNumber: input.employmentNumber,
+      employeeId: identity.employeeId,
+      roleId: identity.roleId,
+    }),
+    preview: allEmployeesAccessPreviewRows(access),
+    note:
+      "Removes this EmployeeId from the employer-scoped TRollWisePageAccess EmployeeIds list for tab 59. Does not delete the role row or change Active/Inactive flags. User must log out and back in.",
+  };
+}
+
+export async function commitRevokeAllEmployees(
+  token: string,
+): Promise<{ after: Array<Record<string, unknown>>; note?: string }> {
+  await requireFeature("employers");
+  const payload = verifyConfirmToken(token, revokeAllEmployeesPayloadSchema);
+  await assertSameEnvironment(payload.env);
+  await assertCommitWritesEnabled(payload.env, {
+    action: payload.action,
+    employerId: payload.employerId,
+  });
+  const after = await revokeAllEmployeesAccess(await getHrmsDb(), {
+    employerId: payload.employerId,
+    roleId: payload.roleId,
+    employeeId: payload.employeeId,
+    createdBy: getAuditUserId(),
+  });
+  return {
+    after: allEmployeesAccessPreviewRows(after),
+    note: "All Employees access revoked for this employee. User must log out and back in.",
   };
 }

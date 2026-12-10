@@ -1,4 +1,5 @@
 import {
+  getAllEmployeesAccess,
   getEmployeeLocationBuScope,
   loadEmployeeAccess,
 } from "@hrms/db";
@@ -8,6 +9,7 @@ import { requireResolvedEmployee } from "@/shared/employee";
 
 export type {
   AccessNode,
+  AllEmployeesAccess,
   EmployeeLocationBuScope,
   MenuAccessRow,
   TabAccessRow,
@@ -20,7 +22,7 @@ export async function getEmployeeAccess(
   await requireFeature("employers");
   const identity = await requireResolvedEmployee(employerId, employmentNumber);
   const db = await getHrmsDb();
-  const [access, locationBuScope] = await Promise.all([
+  const [access, locationBuScope, allEmployees] = await Promise.all([
     loadEmployeeAccess(db, {
       employerId,
       userId: identity.userId,
@@ -32,12 +34,19 @@ export async function getEmployeeAccess(
       userId: identity.userId,
       roleId: identity.roleId,
     }),
+    getAllEmployeesAccess(db, {
+      employerId,
+      roleId: identity.roleId,
+      employeeId: identity.employeeId,
+    }),
   ]);
   return {
     ...access,
     userId: identity.userId,
     roleId: identity.roleId,
     roleName: identity.roleName,
+    employeeId: identity.employeeId,
     locationBuScope,
+    allEmployees,
   };
 }

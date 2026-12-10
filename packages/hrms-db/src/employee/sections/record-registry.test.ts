@@ -61,6 +61,66 @@ describe("SECTION_RECORD_SPECS", () => {
     assert.equal(nominee.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtc");
   });
 
+  it("stamps nomination with Updated* live columns", () => {
+    const nomination = sectionRecordSpecForId(8)!;
+    assert.equal(nomination.tables[0]?.liveTable, "TEmployeeNomination");
+    assert.equal(nomination.tables[0]?.audit?.updatedBy, "UpdatedBy");
+    assert.equal(nomination.tables[0]?.audit?.updatedAt, "UpdatedDate");
+    assert.equal(nomination.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtc");
+    assert.equal(nomination.tables[0]?.audit?.createdBy, "CreatedBy");
+  });
+
+  it("stamps education with LastUpdated* live columns", () => {
+    const education = sectionRecordSpecForId(9)!;
+    assert.equal(education.tables[0]?.liveTable, "TEducationDetails");
+    assert.equal(education.tables[0]?.audit?.updatedBy, "LastUpdatedBy");
+    assert.equal(education.tables[0]?.audit?.updatedAt, "LastUpdatedOn");
+    assert.equal(education.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtc");
+  });
+
+  it("stamps family with Updated* live columns", () => {
+    const family = sectionRecordSpecForId(10)!;
+    assert.equal(family.tables[0]?.liveTable, "TEmployeeFamilyDetails");
+    assert.equal(family.tables[0]?.audit?.updatedBy, "UpdatedBy");
+    assert.equal(family.tables[0]?.audit?.updatedAt, "UpdatedDate");
+    assert.equal(family.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtc");
+    assert.equal(family.tables[0]?.audit?.createdBy, "CreatedBy");
+  });
+
+  it("stamps contact with Updated* live columns", () => {
+    const contact = sectionRecordSpecForId(11)!;
+    assert.equal(contact.tables[0]?.liveTable, "TEmployeeContactDetails");
+    assert.equal(contact.tables[0]?.audit?.updatedBy, "UpdatedBy");
+    assert.equal(contact.tables[0]?.audit?.updatedAt, "UpdatedDate");
+    assert.equal(contact.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtc");
+  });
+
+  it("stamps emergency with UpdatedDateUtcTime", () => {
+    const emergency = sectionRecordSpecForId(12)!;
+    assert.equal(
+      emergency.tables[0]?.liveTable,
+      "TEmployeeEmergencyContactDetails",
+    );
+    assert.equal(emergency.tables[0]?.audit?.updatedBy, "UpdatedBy");
+    assert.equal(emergency.tables[0]?.audit?.updatedAt, "UpdatedDate");
+    assert.equal(emergency.tables[0]?.audit?.updatedAtUtc, "UpdatedDateUtcTime");
+    assert.equal(
+      emergency.tables[0]?.audit?.createdAtUtc,
+      "CreatedDateUtcTime",
+    );
+  });
+
+  it("stamps certification with UpdatedBy / ModifiedOn / UpdatedDateUtc", () => {
+    const certification = sectionRecordSpecForId(13)!;
+    assert.equal(certification.tables[0]?.liveTable, "TCertificationDetails");
+    assert.equal(certification.tables[0]?.audit?.updatedBy, "UpdatedBy");
+    assert.equal(certification.tables[0]?.audit?.updatedAt, "ModifiedOn");
+    assert.equal(
+      certification.tables[0]?.audit?.updatedAtUtc,
+      "UpdatedDateUtc",
+    );
+  });
+
   it("has unique section ids", () => {
     const ids = SECTION_RECORD_SPECS.map((s) => s.sectionId);
     assert.equal(new Set(ids).size, ids.length);

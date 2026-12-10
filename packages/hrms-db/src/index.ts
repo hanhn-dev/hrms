@@ -46,9 +46,20 @@ export {
   listUserRolePreview,
   menuIdsForGrant,
   getEmployeeLocationBuScope,
+  ALL_EMPLOYEES_TAB_ID,
+  MY_DETAILS_MENU_ID,
+  allEmployeesAccessPreviewRows,
+  appendEmployeeId,
+  employeeIdInList,
+  getAllEmployeesAccess,
+  grantAllEmployeesAccess,
+  removeEmployeeId,
+  revokeAllEmployeesAccess,
   type GrantRevokeMode,
   type TabRight,
   type EmployeeLocationBuScope,
+  type AllEmployeesAccess,
+  type AllEmployeesAccessRow,
 } from "./employee/access";
 
 export {

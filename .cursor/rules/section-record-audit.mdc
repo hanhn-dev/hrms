@@ -1,0 +1,36 @@
+---
+description: Section CRUD audit column names must match live table DDL — never invent Modified* stamps.
+globs: packages/hrms-db/src/employee/sections/**
+alwaysApply: false
+---
+
+# Section record audit stamps
+
+`record-registry.ts` audit names are stamped literally by `writes.ts` into `$executeRaw` UPDATE/INSERT. A wrong name fails at runtime (`Invalid column name 'ModifiedDateUtc'`).
+
+## Rules
+
+- Audit column names must exist on the **live** table (DDL / My Details update SPs). Do not invent `ModifiedBy` / `ModifiedDateUtc` (or any other stamp) unless that column is on the table.
+- Prefer aligning with `employee/history/registry.ts` `liveEditorColumn` / `liveTimestampColumn` for the same `liveTable`.
+- Naming varies by table: `UpdatedBy`/`UpdatedDate`/`UpdatedDateUtc`, `LastUpdatedBy`/`LastUpdatedOn`, `UpdatedDateUtcTime`, `ModifiedOn`, etc. Check each table.
+- When changing `audit` in `SECTION_RECORD_SPECS`, add or update a colocated `record-registry.test.ts` assertion for those column names.
+
+```ts
+// ❌ BAD — Family live table has Updated*, not Modified*
+audit: {
+  updatedBy: "ModifiedBy",
+  updatedAtUtc: "ModifiedDateUtc",
+}
+
+// ✅ GOOD — matches TEmployeeFamilyDetails + history registry
+audit: {
+  createdBy: "CreatedBy",
+  createdAt: "CreatedDate",
+  createdAtUtc: "CreatedDateUtc",
+  updatedBy: "UpdatedBy",
+  updatedAt: "UpdatedDate",
+  updatedAtUtc: "UpdatedDateUtc",
+}
+```
+
+Do not “fix” a bad registry by adding a nonexistent column to the database.

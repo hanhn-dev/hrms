@@ -37,6 +37,8 @@ New query code goes in the matching leaf. Register new public names on the root 
 
 List queries return one page from `src/shared/page.ts` (`LIST_PAGE_SIZE`, `pageQuery`, `searchText`) with `COUNT(*) OVER()`, `OFFSET` / `FETCH NEXT`, and a stable `ORDER BY`. Empty and one-character searches return page 1 of the ordered set. One-record reads stay unbounded. See `.cursor/rules/bounded-reads.mdc`.
 
+Section CRUD audit stamps live in `src/employee/sections/record-registry.ts` and are written literally by `writes.ts`. Names must match live table columns (align with `employee/history/registry.ts` when possible). See `.cursor/rules/section-record-audit.mdc`.
+
 ## Tests
 
 Colocate `*.test.ts` next to the module. Import `describe` and `it` from `vitest`. `node:assert/strict` is fine. Vitest discovers the file; do not list it in `package.json`.

@@ -1,3 +1,9 @@
+SELECT TOP 100 * FROM TEmployeeFamilyDetails WHERE EmployeeFamilyDetailID = 9761
+UPDATE TEmployeeFamilyDetails SET Minor = NULL WHERE EmployeeFamilyDetailID = 9761
+UPDATE TEmployeeFamilyDetails SET DateOfBirth = '2021-05-21' WHERE EmployeeFamilyDetailID = 9761
+
+
+
 SELECT   TOP 100 crd.*
 FROM     TMyDetailsChangeRequestDetails AS crd
          INNER JOIN
@@ -357,5 +363,6 @@ WHERE EmployerId = 25
 
 SELECT TOP 100 * FROM TEmployeeDetail_Section_Category
 SELECT TOP 100 * FROM TEmployeeDetail_Fields
+
 
 
