@@ -1,0 +1,43 @@
+export type ConsoleSearchGroup =
+  | "employees"
+  | "related"
+  | "employers"
+  | "screens"
+  | "roles"
+  | "workflows"
+  | "fields"
+  | "uploads"
+  | "changeRequests";
+
+export type ConsoleSearchHit = {
+  id: string;
+  group: ConsoleSearchGroup;
+  title: string;
+  subtitle: string;
+  href: string;
+  employerId: number | null;
+};
+
+export const CONSOLE_SEARCH_GROUP_LABELS: Record<ConsoleSearchGroup, string> = {
+  employees: "Employees",
+  related: "Related pages",
+  employers: "Employers",
+  screens: "Screens",
+  roles: "Roles",
+  workflows: "Workflows",
+  fields: "Fields",
+  uploads: "Uploads",
+  changeRequests: "Change requests",
+};
+
+export const CONSOLE_SEARCH_GROUP_ORDER: readonly ConsoleSearchGroup[] = [
+  "employees",
+  "related",
+  "employers",
+  "screens",
+  "roles",
+  "workflows",
+  "fields",
+  "uploads",
+  "changeRequests",
+];

@@ -221,9 +221,11 @@ function HitRows({
 export function ValueSearchPanel({
   routeEmployerId,
   employers,
+  initialValue,
 }: {
   routeEmployerId: number;
   employers: InspectorEmployer[];
+  initialValue?: string;
 }): React.JSX.Element {
   const [employerId, setEmployerId] = useState<number | null>(routeEmployerId);
   const [targets, setTargets] = useState<SearchTarget[] | null>(null);
@@ -233,7 +235,7 @@ export function ValueSearchPanel({
   const [ignorePatterns, setIgnorePatterns] = useState<string[]>(
     DEFAULT_IGNORE_PATTERNS,
   );
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue?.trim() ?? "");
   const [mode, setMode] = useState<ExploreSearchMode>("exact");
   const [hits, setHits] = useState<ExistenceTableResult[]>([]);
   const [existenceScript, setExistenceScript] = useState("");

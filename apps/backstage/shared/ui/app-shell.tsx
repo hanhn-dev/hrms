@@ -25,6 +25,7 @@ import {
 import { Breadcrumb, Button, Layout, Menu, Tooltip, Typography } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ConsoleQuickSearch } from "@/features/console/quick-search";
 import { searchEmployerOptions } from "@/features/employer/picker/actions";
 import { SearchSelect } from "@/shared/ui/search-select";
 import { SiderUserMenu } from "@/shared/ui/sider-user-menu";
@@ -51,6 +52,9 @@ function moduleTitle(
   employers: ShellEmployer[],
   employerId: number,
 ): string {
+  if (pathname.startsWith(`${base}/incident-trace`)) {
+    return "Incident Trace";
+  }
   if (pathname.startsWith(`${base}/inspector`)) {
     return "Inspector";
   }
@@ -161,6 +165,8 @@ export function AppShell({
 
   const selectedKey = pathname.startsWith(`${base}/logs`)
     ? "logs"
+    : pathname.startsWith(`${base}/incident-trace`)
+      ? "incident-trace"
     : pathname.startsWith(`${base}/inspector`)
     ? "inspector"
     : pathname.startsWith(`${base}/menu`)
@@ -272,6 +278,14 @@ export function AppShell({
                 icon: <UserOutlined />,
                 title: "Employees",
                 label: <Link href={`${base}/employees`}>Employees</Link>,
+              },
+              {
+                key: "incident-trace",
+                icon: <AuditOutlined />,
+                title: "Incident Trace",
+                label: (
+                  <Link href={`${base}/incident-trace`}>Incident Trace</Link>
+                ),
               },
               {
                 key: "roles",
@@ -408,6 +422,9 @@ function ShellHeader({
         </Typography.Text>
       )}
       <PageHelpTrigger notes={notes} title={title} />
+      <div className="ml-auto">
+        <ConsoleQuickSearch compact employerId={employerId} />
+      </div>
     </div>
   );
 }

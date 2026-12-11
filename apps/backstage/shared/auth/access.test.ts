@@ -91,6 +91,7 @@ describe("featureForPath", () => {
     );
     assert.equal(featureForPath("/api/guides/proposals/abc/withdraw", "POST"), null);
     assert.equal(featureForPath("/api/search"), null);
+    assert.equal(featureForPath("/api/console/search"), "employers");
     assert.equal(featureForPath("/charts"), null);
   });
 });
@@ -155,6 +156,17 @@ describe("decideAccess", () => {
         { kind: "allow" },
       );
     }
+  });
+
+  it("returns 403 when Console search is requested without the employers role", () => {
+    assert.deepEqual(
+      decideAccess({
+        pathname: "/api/console/search",
+        authDisabled: false,
+        session: { roles: ["Backstage.Azure"] },
+      }),
+      { kind: "json", status: 403, error: "Backstage.Employers role required" },
+    );
   });
 
   it("returns 403 for an API area the session cannot open", () => {

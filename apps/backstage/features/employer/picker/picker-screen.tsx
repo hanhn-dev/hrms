@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ConsoleQuickSearch } from "@/features/console/quick-search";
 import { BackToMainButton } from "@/features/employer/picker/back-to-main-button";
 import { DbsEntryButton } from "@/features/employer/picker/dbs-entry-button";
 import {
@@ -66,6 +67,7 @@ export async function EmployerPickerScreen({
             </div>
           }
         />
+        <ConsoleQuickSearch />
         <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
           <aside className="h-[32rem] shrink-0 lg:h-full lg:w-[340px]">
             <Suspense fallback={<SectionFallback title="Employers" />}>

@@ -16,13 +16,19 @@ export function InspectorTabs({
   routeEmployerId,
   employers,
   writesEnabled,
+  initialTab,
+  initialValue,
 }: {
   environment: string;
   routeEmployerId: number;
   employers: InspectorEmployer[];
   writesEnabled: boolean;
+  initialTab?: string;
+  initialValue?: string;
 }): React.JSX.Element {
-  const [tab, setTab] = useState("sql");
+  const [tab, setTab] = useState(
+    initialTab === "value" || initialTab === "script" ? initialTab : "sql",
+  );
 
   return (
     <Card
@@ -54,6 +60,7 @@ export function InspectorTabs({
         <ValueSearchPanel
           routeEmployerId={routeEmployerId}
           employers={employers}
+          initialValue={initialValue}
         />
       </div>
       <div className={tab === "script" ? undefined : "hidden"}>

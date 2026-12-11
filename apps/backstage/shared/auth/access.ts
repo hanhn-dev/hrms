@@ -69,6 +69,7 @@ export function featureForPath(
 ): Feature | null {
   const path = pathname.split("?")[0] ?? pathname;
   if (matchesPrefix(path, "/employers")) return "employers";
+  if (matchesPrefix(path, "/api/console/search")) return "employers";
   if (matchesPrefix(path, "/dbs")) return "dbs";
   if (matchesPrefix(path, "/azure") || matchesPrefix(path, "/api/azure")) {
     return "azure";

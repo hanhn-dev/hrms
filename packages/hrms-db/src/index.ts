@@ -191,6 +191,22 @@ export {
   type TenantTotals,
 } from "./employer/picker";
 export {
+  emptyConsoleSearch,
+  QUICK_SEARCH_LIMIT,
+  searchConsoleRecords,
+  type ConsoleQuickSearchRecords,
+  type QuickSearchChangeRequestHit,
+  type QuickSearchEmployeeHit,
+  type QuickSearchEmployerHit,
+  type QuickSearchFieldHit,
+  type QuickSearchFieldSectionHit,
+  type QuickSearchRoleHit,
+  type QuickSearchUploadHit,
+  type QuickSearchWorkflowGroupHit,
+  type QuickSearchWorkflowHit,
+  type QuickSearchWorkflowPageHit,
+} from "./employer/quick-search";
+export {
   MASTER_DATA_CATALOG,
   MASTER_DATA_GROUPS,
   commitMasterDataWrite,
@@ -560,6 +576,19 @@ export {
   type EmailTriggerSummary,
   type EmailTriggerSummaryFilters,
 } from "./employer/email-triggers";
+
+export {
+  DIAGNOSTIC_FEATURES,
+  DIAGNOSTIC_PACKS,
+  diagnosticPackById,
+  listDiagnosticPacks,
+  runDiagnostics,
+  selectDiagnosticPacks,
+  type DiagnosticPack,
+  type DiagnosticRunResult,
+  type Finding,
+  type FindingSeverity,
+} from "./diagnostics";
 
 export {
   BUILTIN_WORKFLOW_ROLES,

@@ -37,14 +37,22 @@ const INSPECTOR_NOTES: PageHelpNote[] = [
 
 export function InspectorScreen({
   employerId,
+  initialTab,
+  initialValue,
 }: {
   employerId: number;
+  initialTab?: string;
+  initialValue?: string;
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-4">
       <PageHelp source="inspector" notes={INSPECTOR_NOTES} />
       <Suspense fallback={<SectionFallback title="Inspector" />}>
-        <InspectorSlot employerId={employerId} />
+        <InspectorSlot
+          employerId={employerId}
+          initialTab={initialTab}
+          initialValue={initialValue}
+        />
       </Suspense>
     </div>
   );
