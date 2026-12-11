@@ -4,6 +4,11 @@ import { DataTable } from "@/shared/ui/data-table";
 import { useRouter } from "next/navigation";
 import type { RolePageGrant, RoleRow } from "@/features/employer/roles/queries";
 import { roleGrantsHref, rolesListHref } from "@/features/employer/roles/roles-href";
+import {
+  commitRevokeRolePage,
+  previewRevokeRolePage,
+} from "@/features/employer/roles/mutations";
+import { ConfirmWriteModal } from "@/shared/ui";
 import { EntityLink } from "@/shared/entity-link";
 
 export function RolesTable({
@@ -97,6 +102,7 @@ export function RoleGrantsTable({
   search,
   selectedRoleId,
   total,
+  writesEnabled,
 }: {
   employerId: number;
   grants: RolePageGrant[];
@@ -108,6 +114,7 @@ export function RoleGrantsTable({
   search: string;
   selectedRoleId: number | null;
   total: number;
+  writesEnabled: boolean;
 }): React.JSX.Element {
   const router = useRouter();
   const href = (next: { page?: number; pageSize?: number; q?: string | null }) =>
@@ -147,6 +154,31 @@ export function RoleGrantsTable({
           title: "Active",
           dataIndex: "masterIsActive",
           render: (value: unknown) => String(value ?? ""),
+        },
+        {
+          title: "",
+          width: 120,
+          render: (_: unknown, row: RolePageGrant) =>
+            selectedRoleId == null ? null : (
+              <ConfirmWriteModal
+                buttonLabel="Revoke"
+                disabled={!writesEnabled}
+                disabledReason="Writes are disabled."
+                previewAction={() =>
+                  previewRevokeRolePage({
+                    employerId,
+                    roleId: selectedRoleId,
+                    menuId: row.menuId,
+                  })
+                }
+                commitAction={commitRevokeRolePage}
+                successMessage="Menu item revoked."
+                title="Revoke this menu item"
+                onDone={() => {
+                  router.refresh();
+                }}
+              />
+            ),
         },
       ]}
     />

@@ -4,6 +4,7 @@ import {
   getRoleLocationBuScope as getRoleLocationBuScopeFromDb,
   listEmployerBusinessUnits as listEmployerBusinessUnitsFromDb,
   listEmployerLocations as listEmployerLocationsFromDb,
+  listGrantableRoleMenus as listGrantableRoleMenusFromDb,
   listRolePageGrants as listRolePageGrantsFromDb,
   listRoles as listRolesFromDb,
   parseCommaIdList,
@@ -16,6 +17,7 @@ import { getHrmsDb } from "@/shared/db";
 export type {
   EmployerBusinessUnitOption,
   EmployerLocationOption,
+  GrantableRoleMenu,
   RoleLocationBuScope,
   RolePageGrant,
   RoleRow,
@@ -27,6 +29,15 @@ export async function listRoles(
 ) {
   await requireFeature("employers");
   return listRolesFromDb(await getHrmsDb(), employerId, filters);
+}
+
+export async function searchGrantableRoleMenus(
+  employerId: number,
+  roleId: number,
+  q: string,
+) {
+  await requireFeature("employers");
+  return listGrantableRoleMenusFromDb(await getHrmsDb(), employerId, roleId, { q });
 }
 
 export async function listRolePageGrants(

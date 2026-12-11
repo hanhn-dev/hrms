@@ -387,8 +387,13 @@ export {
 } from "./employer/fields";
 
 export {
+  grantRolePage,
+  listGrantableRoleMenus,
   listRolePageGrants,
   listRoles,
+  planRolePageGrant,
+  previewRolePageRevoke,
+  revokeRolePage,
   LOCATION_BU_IDS_MAX_LENGTH,
   countEmployeesInLocationBuScope,
   employeeMatchesLocationBuScope,
@@ -406,6 +411,9 @@ export {
   type RoleGrantPage,
   type RoleListPage,
   type RolePageGrant,
+  type RolePageGrantPlan,
+  type RolePageGrantResult,
+  type GrantableRoleMenu,
   type RoleRow,
   type RoleLocationBuScope,
   type EmployerBusinessUnitOption,

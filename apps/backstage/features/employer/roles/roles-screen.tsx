@@ -37,6 +37,13 @@ export function RolesScreen({
               "Pick locations and business units by name (BU tree follows org hierarchy). Empty selection means unrestricted. Non-empty lists are stored as comma IDs on every TRolePagesMapping row and filter FN_LocationBU_GetEmployeeDetails_Clone (and SPs like SP_GetCountryOfEmployment). This is not workflow tRoleLocationMapping / tRoleBusinessUnitMapping.",
           },
           {
+            id: "role-page-grant",
+            type: "info",
+            title: "Page grants show menu items in HRMS",
+            description:
+              "A page grant on the selected role is what shows that menu item in the HRMS left menu. Granting an item also grants its parent menus. Revoking removes only that page. People on the role must sign out and sign in before the left menu changes.",
+          },
+          {
             id: "relogin",
             type: "warning",
             title: "Users must re-login",

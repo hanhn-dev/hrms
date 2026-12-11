@@ -31,6 +31,19 @@ export {
   type EmployerLocationOption,
   type OrgUnitTreeNode,
 } from "./scope-options";
+export {
+  grantRolePage,
+  listGrantableRoleMenus,
+  menuIdsIncludingParents,
+  missingRoleGrantPageIds,
+  planRolePageGrant,
+  previewRolePageRevoke,
+  requireRoleGrantMenuId,
+  revokeRolePage,
+  type GrantableRoleMenu,
+  type RolePageGrantPlan,
+  type RolePageGrantResult,
+} from "./page-grants";
 
 export type RoleRow = {
   roleId: number;

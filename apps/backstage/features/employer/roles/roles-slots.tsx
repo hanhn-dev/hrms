@@ -7,6 +7,7 @@ import {
   listRoleScopeOptions,
   listRoles,
 } from "@/features/employer/roles/queries";
+import { RoleGrantPanel } from "@/features/employer/roles/role-grant-panel";
 import { RoleGrantsTable, RolesTable } from "@/features/employer/roles/roles-tables";
 import { areWritesEnabled } from "@/shared/auth";
 import { getSelectedEnvironment } from "@/shared/db";
@@ -107,9 +108,12 @@ export async function RoleGrantsSlot({
   search: string;
   selectedRoleId: number | null;
 }): Promise<React.JSX.Element> {
-  const grants = await captureQueryScript(() =>
-    listRolePageGrants(employerId, selectedRoleId, { page, pageSize, q: search }),
-  );
+  const [grants, writesEnabled] = await Promise.all([
+    captureQueryScript(() =>
+      listRolePageGrants(employerId, selectedRoleId, { page, pageSize, q: search }),
+    ),
+    getSelectedEnvironment().then((environment) => areWritesEnabled(environment)),
+  ]);
   return (
     <Card
       title={
@@ -118,6 +122,13 @@ export async function RoleGrantsSlot({
           : "Select a role to see page grants"
       }
     >
+      {selectedRoleId != null ? (
+        <RoleGrantPanel
+          employerId={employerId}
+          roleId={selectedRoleId}
+          writesEnabled={writesEnabled}
+        />
+      ) : null}
       <RoleGrantsTable
         employerId={employerId}
         grants={grants.result.rows}
@@ -129,6 +140,7 @@ export async function RoleGrantsSlot({
         search={search}
         selectedRoleId={selectedRoleId}
         total={grants.result.totalCount}
+        writesEnabled={writesEnabled}
       />
     </Card>
   );
