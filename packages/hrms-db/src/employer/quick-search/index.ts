@@ -93,6 +93,16 @@ export type QuickSearchChangeRequestHit = {
   pageName: string | null;
 };
 
+export type QuickSearchSeparationHit = {
+  kind: "resignation" | "termination";
+  caseId: number;
+  employerId: number;
+  employerName: string;
+  employmentNumber: string;
+  employeeName: string;
+  approveStatus: string | null;
+};
+
 export type ConsoleQuickSearchRecords = {
   employers: QuickSearchEmployerHit[];
   employees: QuickSearchEmployeeHit[];
@@ -104,6 +114,7 @@ export type ConsoleQuickSearchRecords = {
   fieldSections: QuickSearchFieldSectionHit[];
   uploads: QuickSearchUploadHit[];
   changeRequests: QuickSearchChangeRequestHit[];
+  separations: QuickSearchSeparationHit[];
 };
 
 const TOP = Prisma.raw(String(QUICK_SEARCH_LIMIT));
@@ -121,6 +132,7 @@ export function emptyConsoleSearch(): ConsoleQuickSearchRecords {
     fieldSections: [],
     uploads: [],
     changeRequests: [],
+    separations: [],
   };
 }
 
@@ -978,6 +990,100 @@ async function searchChangeRequestHits(
   );
 }
 
+async function searchSeparationHits(
+  db: HrmsDb,
+  q: string,
+  employerId: number | null,
+): Promise<QuickSearchSeparationHit[]> {
+  if (!/^\d+$/.test(q)) {
+    return [];
+  }
+  const id = Number(q);
+  if (!Number.isInteger(id) || id <= 0) {
+    return [];
+  }
+  const employerFilter =
+    employerId == null ? Prisma.empty : Prisma.sql`AND Employee.Employerid = ${employerId}`;
+  const resignations = await db.$queryRaw<
+    Array<{
+      CaseId: number;
+      EmployerId: number;
+      EmployerName: string | null;
+      EmploymentNumber: string | null;
+      EmployeeName: string | null;
+      ApproveStatus: string | null;
+    }>
+  >`
+    SELECT TOP (${TOP})
+        RD.ResignationDetailId AS CaseId,
+        Employee.Employerid AS EmployerId,
+        Employer.EmployerName,
+        EmployeeInfo.EmploymentNumber,
+        LTRIM(RTRIM(CONCAT_WS(' ', Employee.FName, Employee.MiddleName, Employee.LName))) AS EmployeeName,
+        RD.ApproveStatus
+    FROM dbo.TResignationDetails AS RD
+    INNER JOIN dbo.TEmployee AS Employee
+        ON Employee.EmployeeId = RD.EmployeeId
+    LEFT JOIN dbo.TEmployeeInfo AS EmployeeInfo
+        ON EmployeeInfo.EmployeeId = RD.EmployeeId
+    LEFT JOIN dbo.TEmployerDetails AS Employer
+        ON Employer.Employerid = Employee.Employerid
+    WHERE RD.ResignationDetailId = ${id}
+        AND Employee.Employerid > 0
+        ${employerFilter}
+    ORDER BY RD.ResignationDetailId DESC
+  `;
+  const terminations = await db.$queryRaw<
+    Array<{
+      CaseId: number;
+      EmployerId: number;
+      EmployerName: string | null;
+      EmploymentNumber: string | null;
+      EmployeeName: string | null;
+      ApproveStatus: string | null;
+    }>
+  >`
+    SELECT TOP (${TOP})
+        TD.TerminationDetailId AS CaseId,
+        Employee.Employerid AS EmployerId,
+        Employer.EmployerName,
+        EmployeeInfo.EmploymentNumber,
+        LTRIM(RTRIM(CONCAT_WS(' ', Employee.FName, Employee.MiddleName, Employee.LName))) AS EmployeeName,
+        TD.ApproveStatus
+    FROM dbo.TTerminationDetail AS TD
+    INNER JOIN dbo.TEmployee AS Employee
+        ON Employee.EmployeeId = TD.EmployeeId
+    LEFT JOIN dbo.TEmployeeInfo AS EmployeeInfo
+        ON EmployeeInfo.EmployeeId = TD.EmployeeId
+    LEFT JOIN dbo.TEmployerDetails AS Employer
+        ON Employer.Employerid = Employee.Employerid
+    WHERE TD.TerminationDetailId = ${id}
+        AND Employee.Employerid > 0
+        ${employerFilter}
+    ORDER BY TD.TerminationDetailId DESC
+  `;
+  return [
+    ...resignations.map((row) => ({
+      kind: "resignation" as const,
+      caseId: row.CaseId,
+      employerId: row.EmployerId,
+      employerName: employerLabel(row.EmployerId, row.EmployerName),
+      employmentNumber: row.EmploymentNumber?.trim() ?? "",
+      employeeName: row.EmployeeName?.trim() || "Employee",
+      approveStatus: row.ApproveStatus,
+    })),
+    ...terminations.map((row) => ({
+      kind: "termination" as const,
+      caseId: row.CaseId,
+      employerId: row.EmployerId,
+      employerName: employerLabel(row.EmployerId, row.EmployerName),
+      employmentNumber: row.EmploymentNumber?.trim() ?? "",
+      employeeName: row.EmployeeName?.trim() || "Employee",
+      approveStatus: row.ApproveStatus,
+    })),
+  ].slice(0, QUICK_SEARCH_LIMIT);
+}
+
 /**
  * Cross-employer Console lookups. A short query returns empty lists.
  * One failed kind is omitted so the other kinds still return.
@@ -986,11 +1092,13 @@ export async function searchConsoleRecords(
   db: HrmsDb,
   query: string,
   employerId?: number | null,
+  employeeQuery?: string | null,
 ): Promise<ConsoleQuickSearchRecords> {
   const q = searchText(query);
   if (q == null) {
     return emptyConsoleSearch();
   }
+  const employeeText = searchText(employeeQuery ?? "") ?? q;
   const contextId = contextEmployerId(employerId);
   const collect = async (skipFuzzy: boolean): Promise<ConsoleQuickSearchRecords> => {
     const [
@@ -1004,9 +1112,10 @@ export async function searchConsoleRecords(
       fieldSections,
       uploads,
       changeRequests,
+      separations,
     ] = await Promise.all([
       settled(() => searchEmployerHits(db, q, contextId, false, skipFuzzy)),
-      settled(() => searchEmployeeHits(db, q, contextId, false, skipFuzzy)),
+      settled(() => searchEmployeeHits(db, employeeText, contextId, false, skipFuzzy)),
       settled(() => searchRoleHits(db, q, contextId, false, skipFuzzy)),
       settled(() => searchWorkflowHits(db, q, contextId, false, skipFuzzy)),
       settled(() => searchWorkflowGroupHits(db, q, contextId, false, skipFuzzy)),
@@ -1017,6 +1126,7 @@ export async function searchConsoleRecords(
       settled(() => searchFieldSectionHits(db, q, contextId, false, skipFuzzy)),
       settled(() => searchUploadHits(db, q, contextId, false, skipFuzzy)),
       settled(() => searchChangeRequestHits(db, q, contextId, false, skipFuzzy)),
+      settled(() => searchSeparationHits(db, q, employerId == null ? null : contextId)),
     ]);
     return {
       employers,
@@ -1029,6 +1139,7 @@ export async function searchConsoleRecords(
       fieldSections,
       uploads,
       changeRequests,
+      separations,
     };
   };
 
@@ -1043,7 +1154,8 @@ export async function searchConsoleRecords(
     exact.fields.length +
     exact.fieldSections.length +
     exact.uploads.length +
-    exact.changeRequests.length;
+    exact.changeRequests.length +
+    exact.separations.length;
   if (exactCount >= 3) {
     return exact;
   }

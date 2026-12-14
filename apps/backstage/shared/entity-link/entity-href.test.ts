@@ -38,6 +38,18 @@ describe("entityHref", () => {
         { kind: "changeRequest", changeRequestId: 10304 },
         "/employers/10/workflows?tab=requests&request=10304",
       ],
+      [
+        { kind: "separationResignation", resignationDetailId: 7714 },
+        "/employers/10/separation/resignations/7714",
+      ],
+      [
+        { kind: "separationTermination", terminationDetailId: 12 },
+        "/employers/10/separation/terminations/12",
+      ],
+      [
+        { kind: "employeeSeparation", employmentNumber: "00008" },
+        "/employers/10/employees/00008/separation",
+      ],
     ];
     for (const [ref, href] of cases) {
       assert.equal(entityHref(employerId, ref), href);
@@ -56,6 +68,9 @@ describe("entityHref", () => {
       { kind: "role", roleId: Number.NaN },
       { kind: "upload", uploadId: 1.5 },
       { kind: "changeRequest", changeRequestId: 0 },
+      { kind: "separationResignation", resignationDetailId: 0 },
+      { kind: "separationTermination", terminationDetailId: -1 },
+      { kind: "employeeSeparation", employmentNumber: " " },
     ];
     for (const ref of missing) {
       assert.equal(entityHref(employerId, ref), null);

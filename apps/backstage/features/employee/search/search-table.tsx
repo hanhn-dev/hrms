@@ -155,9 +155,17 @@ export function EmployeeSearchTable({
         filters: [...EMPLOYEE_STATUS_FILTERS],
         onFilter: (value, record) =>
           matchesEmployeeStatusFilter(record.employeeStatus, value),
-        render: (value: string | null) => (
-          <Tag color={employeeStatusColor(value)}>{employeeStatusLabel(value)}</Tag>
-        ),
+        render: (value: string | null, record: EmployeeSearchHit) =>
+          value === "Active-Resigned" ? (
+            <EntityLink
+              employerId={employerId}
+              entity={{ kind: "employeeSeparation", employmentNumber: record.employmentNumber }}
+            >
+              <Tag color={employeeStatusColor(value)}>{employeeStatusLabel(value)}</Tag>
+            </EntityLink>
+          ) : (
+            <Tag color={employeeStatusColor(value)}>{employeeStatusLabel(value)}</Tag>
+          ),
       },
       ...sectionCountColumns(unavailable),
     ];

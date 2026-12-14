@@ -16,6 +16,7 @@ export const EMPLOYEE_RELATED_PAGES: readonly EmployeeRelatedPage[] = [
   { area: "access", label: "Access", keywords: ["access"] },
   { area: "leave", label: "Leave", keywords: ["leave"] },
   { area: "approvers", label: "Approvers", keywords: ["approvers", "approver"] },
+  { area: "separation", label: "Separation", keywords: ["separation", "resignation", "termination"] },
 ];
 
 export type EmployeeSectionName = {
@@ -67,6 +68,26 @@ export function matchingRelatedPages(query: string): EmployeeRelatedPage[] {
   return EMPLOYEE_RELATED_PAGES.filter((page) => queryNamesRelatedPage(query, page));
 }
 
+/**
+ * Employee lookup text for Console search.
+ * "00008 separation" looks up employment number 00008 so the named page can open.
+ */
+export function employeeLookupQuery(query: string): string {
+  const trimmed = query.trim();
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) {
+    return trimmed;
+  }
+  const named = tokens.filter(
+    (token) => matchingRelatedPages(token).length > 0 || matchingEmployeeSections(token).length > 0,
+  );
+  if (named.length === 0 || named.length === tokens.length) {
+    return trimmed;
+  }
+  const rest = tokens.filter((token) => !named.includes(token)).join(" ");
+  return rest.length >= 2 ? rest : trimmed;
+}
+
 export function matchingEmployeeSections(query: string): EmployeeSectionName[] {
   const needle = normalize(query);
   if (needle.length < 2) {
@@ -112,8 +133,13 @@ export function relatedTargets(
   const pages = matchingRelatedPages(query);
   const sections = matchingEmployeeSections(query);
   const named = pages.length > 0 || sections.length > 0;
+  const lookup = employeeLookupQuery(query);
   const selected = named
-    ? employees.slice(0, 5)
+    ? (lookup !== query.trim()
+        ? employees
+            .filter((employee) => employmentNumberMatches(employee.employmentNumber, lookup))
+            .slice(0, 5)
+        : employees.slice(0, 5))
     : employees.filter((employee) => employmentNumberMatches(employee.employmentNumber, query)).slice(0, 3);
 
   const targets: Array<{ employee: RelatedEmployee; label: string; area?: string; sectionId?: number }> = [];

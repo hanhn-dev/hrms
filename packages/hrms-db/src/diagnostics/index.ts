@@ -43,3 +43,4 @@ export { analyzeFields } from "./packs/fields";
 export { analyzeSettings } from "./packs/settings";
 export { analyzeMenuHealth } from "./packs/menu";
 export { analyzeLookupOrphans, analyzePendingVsLive } from "./packs/my-details";
+export { analyzeDueDeactivations, analyzeSeparation } from "./packs/separation";

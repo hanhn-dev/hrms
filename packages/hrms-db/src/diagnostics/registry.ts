@@ -4,6 +4,7 @@ import { leavePack } from "./packs/leave";
 import { loginPack } from "./packs/login";
 import { menuPack } from "./packs/menu";
 import { myDetailsPack } from "./packs/my-details";
+import { separationPack } from "./packs/separation";
 import {
   envComparePrimitivePack,
   selectStarterPrimitivePack,
@@ -31,6 +32,7 @@ export const DIAGNOSTIC_PACKS: readonly DiagnosticPack[] = [
   settingsPack,
   menuPack,
   myDetailsPack,
+  separationPack,
 ];
 
 export function listDiagnosticPacks(): readonly DiagnosticPack[] {

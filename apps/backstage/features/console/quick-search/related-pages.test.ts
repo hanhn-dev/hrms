@@ -3,6 +3,7 @@ import { describe, it } from "vitest";
 import {
   employmentNumberMatches,
   matchingEmployeeSections,
+  employeeLookupQuery,
   matchingRelatedPages,
   relatedTargets,
 } from "./related-pages.ts";
@@ -19,7 +20,7 @@ describe("relatedTargets", () => {
     const targets = relatedTargets("E100", employees);
     const numbers = [...new Set(targets.map((target) => target.employee.employmentNumber))];
     assert.deepEqual(numbers, ["E100", "E1009", "E1001"]);
-    assert.equal(targets.filter((target) => target.employee.employmentNumber === "E100").length, 9);
+    assert.equal(targets.filter((target) => target.employee.employmentNumber === "E100").length, 10);
     assert.equal(targets[0]?.area, "profile");
   });
 
@@ -39,6 +40,25 @@ describe("relatedTargets", () => {
   it("adds a matching section for employee hits", () => {
     const targets = relatedTargets("Bank", employees);
     assert.ok(targets.some((target) => target.sectionId === 7 && target.label === "Bank Details"));
+  });
+
+  it("keeps the Separation page when the query names it", () => {
+    const targets = relatedTargets("separation", employees);
+    assert.ok(targets.length > 0);
+    assert.ok(targets.every((target) => target.area === "separation"));
+  });
+
+  it("looks up the employment number when the query also names Separation", () => {
+    assert.equal(employeeLookupQuery("00008 separation"), "00008");
+    assert.equal(employeeLookupQuery("separation"), "separation");
+    assert.equal(employeeLookupQuery("business unit"), "business unit");
+    const targets = relatedTargets("00008 separation", [
+      { employerId: 10, employmentNumber: "00008" },
+      { employerId: 10, employmentNumber: "00005" },
+    ]);
+    assert.ok(targets.length > 0);
+    assert.ok(targets.every((target) => target.area === "separation"));
+    assert.ok(targets.every((target) => target.employee.employmentNumber === "00008"));
   });
 
   it("returns nothing useful for a blank query", () => {

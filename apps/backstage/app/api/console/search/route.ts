@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { searchConsoleRecords } from "@hrms/db";
 import { searchText } from "@hrms/db/page";
 import { assembleConsoleHits } from "@/features/console/quick-search/assemble";
+import { getCurrentFeatureDocs } from "@/lib/guides";
+import { employeeLookupQuery } from "@/features/console/quick-search/related-pages";
 import { requireApiFeature } from "@/lib/api-auth";
 import { getHrmsDb } from "@/shared/db";
 
@@ -28,9 +30,26 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
   const employerId = readEmployerId(params.get("employerId"));
   try {
-    const records = await searchConsoleRecords(await getHrmsDb(), query, employerId);
+    const records = await searchConsoleRecords(
+      await getHrmsDb(),
+      query,
+      employerId,
+      employeeLookupQuery(query),
+    );
     return NextResponse.json({
-      hits: assembleConsoleHits(query, records, employerId),
+      hits: assembleConsoleHits(
+        query,
+        records,
+        employerId,
+        employerId == null
+          ? []
+          : getCurrentFeatureDocs().map((doc) => ({
+              slug: doc.slug,
+              title: doc.title,
+              menu: doc.menu,
+              submenu: doc.submenu,
+            })),
+      ),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Search failed";

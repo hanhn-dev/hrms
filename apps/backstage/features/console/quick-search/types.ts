@@ -7,7 +7,9 @@ export type ConsoleSearchGroup =
   | "workflows"
   | "fields"
   | "uploads"
-  | "changeRequests";
+  | "changeRequests"
+  | "separations"
+  | "features";
 
 export type ConsoleSearchHit = {
   id: string;
@@ -28,6 +30,8 @@ export const CONSOLE_SEARCH_GROUP_LABELS: Record<ConsoleSearchGroup, string> = {
   fields: "Fields",
   uploads: "Uploads",
   changeRequests: "Change requests",
+  separations: "Separation",
+  features: "Features",
 };
 
 export const CONSOLE_SEARCH_GROUP_ORDER: readonly ConsoleSearchGroup[] = [
@@ -40,4 +44,6 @@ export const CONSOLE_SEARCH_GROUP_ORDER: readonly ConsoleSearchGroup[] = [
   "fields",
   "uploads",
   "changeRequests",
+  "separations",
+  "features",
 ];

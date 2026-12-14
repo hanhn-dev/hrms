@@ -13,6 +13,11 @@ import {
   screenEmployerIds,
 } from "@/features/console/quick-search/screens";
 import type { ConsoleSearchHit } from "@/features/console/quick-search/types";
+import {
+  featureDeskHref,
+  matchingFeatureGuides,
+  type FeatureSearchDoc,
+} from "@/features/employer/feature-desk/catalog";
 
 function pushHit(hits: ConsoleSearchHit[], hit: ConsoleSearchHit | null): void {
   if (hit == null || hit.href === "") {
@@ -32,6 +37,7 @@ export function assembleConsoleHits(
   query: string,
   records: ConsoleQuickSearchRecords,
   employerId: number | null,
+  features: readonly FeatureSearchDoc[] = [],
 ): ConsoleSearchHit[] {
   const hits: ConsoleSearchHit[] = [];
 
@@ -313,6 +319,41 @@ export function assembleConsoleHits(
             employerId: request.employerId,
           },
     );
+  }
+
+  for (const item of records.separations ?? []) {
+    const href = consoleEntityHref(
+      item.employerId,
+      item.kind === "termination"
+        ? { kind: "separationTermination", terminationDetailId: item.caseId }
+        : { kind: "separationResignation", resignationDetailId: item.caseId },
+    );
+    pushHit(
+      hits,
+      href == null
+        ? null
+        : {
+            id: `separation:${item.kind}:${item.employerId}:${item.caseId}`,
+            group: "separations",
+            title: `${item.kind === "termination" ? "Termination" : "Resignation"} ${item.caseId} · ${item.employeeName}`,
+            subtitle: subtitle([item.employmentNumber, item.approveStatus, item.employerName]),
+            href,
+            employerId: item.employerId,
+          },
+    );
+  }
+
+  if (employerId != null) {
+    for (const feature of matchingFeatureGuides(query, features)) {
+      pushHit(hits, {
+        id: `feature:${employerId}:${feature.slug}`,
+        group: "features",
+        title: feature.title,
+        subtitle: subtitle([feature.menu, feature.submenu]),
+        href: featureDeskHref(employerId, feature.slug),
+        employerId,
+      });
+    }
   }
 
   return rankConsoleHits(hits, query, employerId);

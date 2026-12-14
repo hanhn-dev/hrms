@@ -10,9 +10,11 @@ import {
   NotificationOutlined,
   FileSearchOutlined,
   FileTextOutlined,
+  AppstoreOutlined,
   FormOutlined,
   AuditOutlined,
   HistoryOutlined,
+  LogoutOutlined,
   IdcardOutlined,
   MenuFoldOutlined,
   MenuOutlined,
@@ -52,6 +54,9 @@ function moduleTitle(
   employers: ShellEmployer[],
   employerId: number,
 ): string {
+  if (pathname.startsWith(`${base}/features`)) {
+    return "Features";
+  }
   if (pathname.startsWith(`${base}/incident-trace`)) {
     return "Incident Trace";
   }
@@ -78,6 +83,9 @@ function moduleTitle(
   }
   if (pathname.startsWith(`${base}/workflows`)) {
     return "Workflows";
+  }
+  if (pathname.startsWith(`${base}/separation`)) {
+    return "Separation";
   }
   if (pathname.startsWith(`${base}/email-triggers`)) {
     return "Email Triggers";
@@ -163,7 +171,9 @@ export function AppShell({
     };
   }, []);
 
-  const selectedKey = pathname.startsWith(`${base}/logs`)
+  const selectedKey = pathname.startsWith(`${base}/features`)
+    ? "features"
+    : pathname.startsWith(`${base}/logs`)
     ? "logs"
     : pathname.startsWith(`${base}/incident-trace`)
       ? "incident-trace"
@@ -181,6 +191,8 @@ export function AppShell({
             ? "data-fix"
             : pathname.startsWith(`${base}/workflows`)
               ? "workflows"
+              : pathname.startsWith(`${base}/separation`)
+                ? "separation"
               : pathname.startsWith(`${base}/email-triggers`)
                 ? "email-triggers"
                 : pathname.startsWith(`${base}/notifications`)
@@ -280,6 +292,12 @@ export function AppShell({
                 label: <Link href={`${base}/employees`}>Employees</Link>,
               },
               {
+                key: "features",
+                icon: <AppstoreOutlined />,
+                title: "Features",
+                label: <Link href={`${base}/features`}>Features</Link>,
+              },
+              {
                 key: "incident-trace",
                 icon: <AuditOutlined />,
                 title: "Incident Trace",
@@ -322,6 +340,12 @@ export function AppShell({
                 icon: <ApartmentOutlined />,
                 title: "Workflows",
                 label: <Link href={`${base}/workflows`}>Workflows</Link>,
+              },
+              {
+                key: "separation",
+                icon: <LogoutOutlined />,
+                title: "Separation",
+                label: <Link href={`${base}/separation`}>Separation</Link>,
               },
               {
                 key: "email-triggers",
@@ -491,6 +515,11 @@ export function Employee360Nav({
           key: "approvers",
           icon: <AuditOutlined />,
           label: <Link href={`${base}/approvers`}>Approvers</Link>,
+        },
+        {
+          key: "separation",
+          icon: <LogoutOutlined />,
+          label: <Link href={`${base}/separation`}>Separation</Link>,
         },
       ]}
     />

@@ -7,7 +7,8 @@ export type Employee360Area =
   | "login"
   | "access"
   | "leave"
-  | "approvers";
+  | "approvers"
+  | "separation";
 
 const EMPLOYEE_360_TITLES: Record<Employee360Area, string> = {
   profile: "Profile",
@@ -19,6 +20,7 @@ const EMPLOYEE_360_TITLES: Record<Employee360Area, string> = {
   access: "Access",
   leave: "Leave",
   approvers: "Approvers",
+  separation: "Separation",
 };
 
 /** Area segment after `/employers/{id}/employees/{employmentNumber}`. */
@@ -40,6 +42,7 @@ export function employee360Area(
     case "access":
     case "leave":
     case "approvers":
+    case "separation":
       return segment;
     default:
       return "profile";

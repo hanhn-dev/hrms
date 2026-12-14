@@ -9,6 +9,7 @@ export const INCIDENT_FEATURES = [
   { value: "settings", label: "Settings" },
   { value: "menu", label: "Menu" },
   { value: "my-details", label: "My Details" },
+  { value: "separation", label: "Separation" },
 ] as const;
 
 export type IncidentTraceQuery = {

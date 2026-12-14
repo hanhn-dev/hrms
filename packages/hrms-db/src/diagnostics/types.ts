@@ -18,6 +18,7 @@ export const DIAGNOSTIC_FEATURES = [
   { id: "settings", label: "Settings" },
   { id: "menu", label: "Menu" },
   { id: "my-details", label: "My Details" },
+  { id: "separation", label: "Separation" },
 ] as const;
 
 export type DiagnosticFeatureId = (typeof DIAGNOSTIC_FEATURES)[number]["id"];

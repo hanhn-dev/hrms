@@ -10,6 +10,8 @@ describe("matchingConsoleScreens", () => {
     );
     assert.ok(matchingConsoleScreens("role").some((screen) => screen.label === "Roles"));
     assert.ok(matchingConsoleScreens("wrkflow").some((screen) => screen.label === "Workflows"));
+    assert.ok(matchingConsoleScreens("separation").some((screen) => screen.label === "Separation"));
+    assert.ok(matchingConsoleScreens("features").some((screen) => screen.label === "Features"));
   });
 
   it("returns no screens for a short query", () => {

@@ -80,6 +80,9 @@ A change-request id in a table opens `ChangeRequestDetailModal` on the current p
 | `role` | `/employers/{id}/roles?roleId={roleId}` | Page grants |
 | `upload` | `/employers/{id}/uploads/{uploadId}` | Sections, rows, and errors |
 | `changeRequest` | `/employers/{id}/workflows?tab=requests&request={id}` | Requests tab with the detail modal open |
+| `separationResignation` | `/employers/{id}/separation/resignations/{resignationDetailId}` | Resignation case detail |
+| `separationTermination` | `/employers/{id}/separation/terminations/{terminationDetailId}` | Termination case detail |
+| `employeeSeparation` | `/employers/{id}/employees/{employmentNumber}/separation` | That employee’s Separation tab |
 
 ```tsx
 // ❌ BAD — a hand-built employer path, or a plain tag for an entity

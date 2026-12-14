@@ -34,6 +34,7 @@ describe("diagnostic registry", () => {
       "settings",
       "menu",
       "my-details",
+      "separation",
     ]) {
       assert.ok(diagnosticPackById(id), `missing pack ${id}`);
     }

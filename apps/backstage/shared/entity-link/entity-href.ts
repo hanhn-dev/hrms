@@ -8,7 +8,10 @@ export type EntityRef =
   | { kind: "workflowGroup"; roleId: number }
   | { kind: "role"; roleId: number }
   | { kind: "upload"; uploadId: number }
-  | { kind: "changeRequest"; changeRequestId: number };
+  | { kind: "changeRequest"; changeRequestId: number }
+  | { kind: "separationResignation"; resignationDetailId: number }
+  | { kind: "separationTermination"; terminationDetailId: number }
+  | { kind: "employeeSeparation"; employmentNumber: string };
 
 function text(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? "";
@@ -86,6 +89,27 @@ export function entityHref(employerId: number, ref: EntityRef): string | null {
         return null;
       }
       return `${base}/uploads/${uploadId}`;
+    }
+    case "separationResignation": {
+      const resignationDetailId = positiveId(ref.resignationDetailId);
+      if (resignationDetailId == null) {
+        return null;
+      }
+      return `${base}/separation/resignations/${resignationDetailId}`;
+    }
+    case "separationTermination": {
+      const terminationDetailId = positiveId(ref.terminationDetailId);
+      if (terminationDetailId == null) {
+        return null;
+      }
+      return `${base}/separation/terminations/${terminationDetailId}`;
+    }
+    case "employeeSeparation": {
+      const employmentNumber = text(ref.employmentNumber);
+      if (!employmentNumber) {
+        return null;
+      }
+      return `${base}/employees/${encodeURIComponent(employmentNumber)}/separation`;
     }
     case "changeRequest": {
       const changeRequestId = positiveId(ref.changeRequestId);

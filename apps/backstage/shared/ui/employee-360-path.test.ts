@@ -30,6 +30,12 @@ describe("employee360Area", () => {
     assert.equal(employee360Title(area!), "Profile");
   });
 
+  it("selects separation on the separation path", () => {
+    const area = employee360Area(`${base}/employees/E001/separation`, base);
+    assert.equal(area, "separation");
+    assert.equal(employee360Title(area!), "Separation");
+  });
+
   it("returns null outside an employee path", () => {
     assert.equal(employee360Area(`${base}/workflows`, base), null);
     assert.equal(employee360Area(`${base}/employees`, base), null);
