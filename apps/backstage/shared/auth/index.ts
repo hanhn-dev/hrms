@@ -24,4 +24,5 @@ export {
   safeCallbackPath,
   type Feature,
 } from "./access";
+export { resolveAuthSecret } from "./secret";
 export { createConfirmToken, verifyConfirmToken } from "./writes";

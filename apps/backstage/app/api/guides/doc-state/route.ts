@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { currentGateUser } from "@/shared/auth";
+import { requireUser } from "@/lib/api-auth";
 import { featureFileExists, isFeatureArchiveSlug } from "@/lib/guides";
 import { canAccessProposal, getPendingProposal } from "@/lib/proposals";
 
@@ -13,14 +13,18 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   }
 
-  const user = await currentGateUser();
+  const gate = await requireUser();
+  if (!gate.ok) {
+    return gate.response;
+  }
+
   const pending = getPendingProposal(slug);
   const canOpen = Boolean(
-    pending && user && canAccessProposal(pending, user),
+    pending && canAccessProposal(pending, gate.user),
   );
 
   return NextResponse.json({
-    canEdit: Boolean(user) && !pending,
+    canEdit: !pending,
     hasPending: Boolean(pending),
     pendingHref:
       canOpen && pending ? `/docs/guides/proposals/${pending.id}` : undefined,

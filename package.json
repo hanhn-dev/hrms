@@ -40,7 +40,7 @@
     "@eslint/eslintrc": {
       "ajv": "^6.15.0"
     },
-    "zod": "4.4.3",
+    "zod": "4.6.7",
     "next": {
       "postcss": "^8.5.14"
     }

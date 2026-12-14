@@ -4,6 +4,9 @@ import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import type { Provider } from "next-auth/providers";
 import type { JWT } from "next-auth/jwt";
 import { ADMIN_ROLE, rolesFromDevEnv } from "@/shared/auth/access";
+import { resolveAuthSecret } from "@/shared/auth/secret";
+
+export { resolveAuthSecret };
 
 const GRAPH_SCOPES =
   "openid profile email offline_access User.Read Mail.Read";
@@ -26,7 +29,7 @@ export function isDevAuthEnabled(): boolean {
 /** Docs and operator sign-in: Entra or the local Backstage dev mock. */
 export function isAuthConfigured(): boolean {
   return (
-    Boolean(process.env.AUTH_SECRET) &&
+    Boolean(resolveAuthSecret()) &&
     (isEntraConfigured() || isDevAuthEnabled())
   );
 }
@@ -142,7 +145,7 @@ function buildProviders(): Provider[] {
 }
 
 const nextAuth: NextAuthResult = NextAuth({
-  secret: process.env.AUTH_SECRET ?? "backstage-unconfigured",
+  secret: resolveAuthSecret(),
   trustHost: true,
   pages: {
     signIn: "/login",
