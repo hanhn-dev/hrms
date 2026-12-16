@@ -30,11 +30,38 @@ describe('db_execute_stored_procedure', () => {
     }
   });
 
-  it('returns the SQLite unsupported stored-procedure execute response through the MCP tool surface', async () => {
+  it('refuses execute when DB_MCP_ALLOW_EXECUTE is false', async () => {
     const db = createSqliteTestDatabase('PRAGMA foreign_keys = ON;');
     databases.push(db);
 
     const session = await connectClientAndServer(db.config);
+
+    try {
+      const result = await session.client.callTool({
+        name: 'db_execute_stored_procedure',
+        arguments: {
+          schema: 'main',
+          name: 'sync_users',
+          payload: { LoginId: 1 },
+        },
+      });
+      const content = result.content as Array<{ type: 'text'; text: string }>;
+      const parsed = JSON.parse(content[0]!.text) as { ok: boolean; error: string | null; operation: string };
+
+      expect(result.isError).toBeFalsy();
+      expect(parsed.ok).toBe(false);
+      expect(parsed.operation).toBe('db_execute_stored_procedure');
+      expect(parsed.error).toContain('DB_MCP_ALLOW_EXECUTE=true');
+    } finally {
+      await session.close();
+    }
+  });
+
+  it('returns the SQLite unsupported stored-procedure execute response when execute is allowed', async () => {
+    const db = createSqliteTestDatabase('PRAGMA foreign_keys = ON;');
+    databases.push(db);
+
+    const session = await connectClientAndServer({ ...db.config, allowExecute: true });
 
     try {
       const result = await session.client.callTool({

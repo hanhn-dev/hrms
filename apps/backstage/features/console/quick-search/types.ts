@@ -3,6 +3,7 @@ export type ConsoleSearchGroup =
   | "related"
   | "employers"
   | "screens"
+  | "pages"
   | "roles"
   | "workflows"
   | "fields"
@@ -25,6 +26,7 @@ export const CONSOLE_SEARCH_GROUP_LABELS: Record<ConsoleSearchGroup, string> = {
   related: "Related pages",
   employers: "Employers",
   screens: "Screens",
+  pages: "Pages",
   roles: "Roles",
   workflows: "Workflows",
   fields: "Fields",
@@ -39,6 +41,7 @@ export const CONSOLE_SEARCH_GROUP_ORDER: readonly ConsoleSearchGroup[] = [
   "related",
   "employers",
   "screens",
+  "pages",
   "roles",
   "workflows",
   "fields",

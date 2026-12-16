@@ -57,8 +57,14 @@ function moduleTitle(
   if (pathname.startsWith(`${base}/features`)) {
     return "Features";
   }
+  if (pathname.startsWith(`${base}/ops-desk`)) {
+    return "Ops Desk";
+  }
   if (pathname.startsWith(`${base}/incident-trace`)) {
     return "Incident Trace";
+  }
+  if (pathname.startsWith(`${base}/error-trace`)) {
+    return "Error Trace";
   }
   if (pathname.startsWith(`${base}/inspector`)) {
     return "Inspector";
@@ -175,8 +181,12 @@ export function AppShell({
     ? "features"
     : pathname.startsWith(`${base}/logs`)
     ? "logs"
+    : pathname.startsWith(`${base}/ops-desk`)
+      ? "ops-desk"
     : pathname.startsWith(`${base}/incident-trace`)
       ? "incident-trace"
+    : pathname.startsWith(`${base}/error-trace`)
+      ? "error-trace"
     : pathname.startsWith(`${base}/inspector`)
     ? "inspector"
     : pathname.startsWith(`${base}/menu`)
@@ -298,12 +308,24 @@ export function AppShell({
                 label: <Link href={`${base}/features`}>Features</Link>,
               },
               {
+                key: "ops-desk",
+                icon: <ToolOutlined />,
+                title: "Ops Desk",
+                label: <Link href={`${base}/ops-desk`}>Ops Desk</Link>,
+              },
+              {
                 key: "incident-trace",
                 icon: <AuditOutlined />,
                 title: "Incident Trace",
                 label: (
                   <Link href={`${base}/incident-trace`}>Incident Trace</Link>
                 ),
+              },
+              {
+                key: "error-trace",
+                icon: <FileSearchOutlined />,
+                title: "Error Trace",
+                label: <Link href={`${base}/error-trace`}>Error Trace</Link>,
               },
               {
                 key: "roles",

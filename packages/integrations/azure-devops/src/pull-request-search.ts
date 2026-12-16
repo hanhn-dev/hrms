@@ -67,7 +67,8 @@ function chunkIds(ids: readonly number[]): number[][] {
   return chunks;
 }
 
-function mergeCandidates(candidates: readonly PullRequestCandidate[]): PullRequestCandidate[] {
+/** Dedupe by repositoryId:pullRequestId and union work-item provenance sets. */
+export function mergeCandidates(candidates: readonly PullRequestCandidate[]): PullRequestCandidate[] {
   const byKey = new Map<string, PullRequestCandidate>();
 
   for (const candidate of candidates) {
@@ -89,6 +90,9 @@ function mergeCandidates(candidates: readonly PullRequestCandidate[]): PullReque
       childWorkItemIds: [...new Set([...existing.childWorkItemIds, ...candidate.childWorkItemIds])].sort(
         (left, right) => left - right,
       ),
+      affectedByWorkItemIds: [
+        ...new Set([...existing.affectedByWorkItemIds, ...candidate.affectedByWorkItemIds]),
+      ].sort((left, right) => left - right),
     });
   }
 
@@ -128,7 +132,8 @@ async function lookupLinkedPullRequests(
       getWorkItemPullRequests(client, {
         ids: idsInChunk.join(','),
         confirmUnfiltered: true,
-        includeChildLinks: false,
+        includeChildLinks: true,
+        includeAffectedByLinks: true,
       }),
     ),
   );

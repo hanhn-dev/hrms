@@ -38,6 +38,13 @@ describe('loadConfig', () => {
     expect(config.schema).toBe('dbo');
     expect(config.ssl).toBe(false);
     expect(config.trustServerCertificate).toBe(true);
+    expect(config.allowExecute).toBe(false);
+  });
+
+  it('parses DB_MCP_ALLOW_EXECUTE when set', () => {
+    process.env.DB_MCP_ALLOW_EXECUTE = 'true';
+
+    expect(loadConfig().allowExecute).toBe(true);
   });
 
   it('requires sqlitePath when the sqlite engine has no connection string', () => {

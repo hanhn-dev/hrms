@@ -546,4 +546,204 @@ describe('getWorkItemPullRequests', () => {
 			skippedPullRequestIds: [],
 		});
 	});
+
+	it('includes PRs from direct Affected By links when includeAffectedByLinks is true', async () => {
+		const pbi = {
+			id: 101,
+			fields: {
+				'System.Title': 'Parent PBI',
+				'System.WorkItemType': 'Product Backlog Item',
+				'System.State': 'Active',
+			},
+			relations: [
+				{
+					rel: 'Microsoft.VSTS.Common.Affects-Reverse',
+					url: 'https://dev.azure.com/example/_apis/wit/workItems/303',
+				},
+			],
+		};
+		const affectedIssue = {
+			id: 303,
+			fields: {
+				'System.Title': 'Affected Issue',
+				'System.WorkItemType': 'Issue',
+				'System.State': 'Done',
+			},
+			relations: [
+				{
+					rel: 'ArtifactLink',
+					url: 'vstfs:///Git/PullRequestId/project-guid/repo-a/601',
+				},
+				{
+					rel: 'System.LinkTypes.Hierarchy-Forward',
+					url: 'https://dev.azure.com/example/_apis/wit/workItems/404',
+				},
+			],
+		};
+		const affectedChildTask = {
+			id: 404,
+			fields: {
+				'System.Title': 'Affected child task',
+				'System.WorkItemType': 'Task',
+				'System.State': 'Done',
+			},
+			relations: [
+				{
+					rel: 'ArtifactLink',
+					url: 'vstfs:///Git/PullRequestId/project-guid/repo-b/602',
+				},
+			],
+		};
+
+		mockWitApi.getWorkItemsBatch
+			.mockResolvedValueOnce([pbi])
+			.mockResolvedValueOnce([affectedIssue])
+			.mockResolvedValueOnce([affectedChildTask]);
+		mockGitApi.getPullRequest.mockImplementation(
+			async (repositoryId: string, pullRequestId: number, projectId?: string) => ({
+				repository: { id: repositoryId },
+				pullRequestId,
+				artifactId: `vstfs:///Git/PullRequestId/${projectId}/${repositoryId}/${pullRequestId}`,
+				title: `PR ${pullRequestId}`,
+				createdBy: { displayName: 'Alice' },
+				status: PullRequestStatus.Completed,
+				targetRefName: 'refs/heads/main',
+				url: `https://dev.azure.com/example/project/_git/${repositoryId}/pullrequest/${pullRequestId}`,
+				lastMergeCommit: { commitId: `merge-${pullRequestId}` },
+				lastMergeSourceCommit: { commitId: `source-${pullRequestId}` },
+				lastMergeTargetCommit: { commitId: `target-${pullRequestId}` },
+			}),
+		);
+
+		const result = await getWorkItemPullRequests(mockClient, {
+			ids: '101',
+			confirmUnfiltered: true,
+			includeAffectedByLinks: true,
+		});
+
+		expect(result.stage).toBe('complete');
+		expect(result.results?.map((candidate) => candidate.pullRequestId).sort((a, b) => a - b)).toEqual([
+			601, 602,
+		]);
+		expect(result.results?.find((candidate) => candidate.pullRequestId === 601)).toMatchObject({
+			relatedWorkItemIds: [303],
+			requestedWorkItemIds: [101],
+			affectedByWorkItemIds: [303],
+		});
+		expect(result.results?.find((candidate) => candidate.pullRequestId === 602)).toMatchObject({
+			relatedWorkItemIds: [404],
+			requestedWorkItemIds: [101],
+			affectedByWorkItemIds: [404],
+		});
+	});
+
+	it('ignores Affected By links when includeAffectedByLinks is not set', async () => {
+		mockWitApi.getWorkItemsBatch.mockResolvedValueOnce([
+			{
+				id: 101,
+				fields: {
+					'System.Title': 'Parent PBI',
+					'System.WorkItemType': 'Product Backlog Item',
+					'System.State': 'Active',
+				},
+				relations: [
+					{
+						rel: 'Microsoft.VSTS.Common.Affects-Reverse',
+						url: 'https://dev.azure.com/example/_apis/wit/workItems/303',
+					},
+				],
+			},
+		]);
+
+		const result = await getWorkItemPullRequests(mockClient, {
+			ids: '101',
+			confirmUnfiltered: true,
+		});
+
+		expect(result.stage).toBe('complete');
+		expect(result.results).toEqual([]);
+		expect(mockWitApi.getWorkItemsBatch).toHaveBeenCalledTimes(1);
+	});
+
+	it('dedupes a shared Affected By PR across two requested PBIs and merges provenance', async () => {
+		const pbi101 = {
+			id: 101,
+			fields: {
+				'System.Title': 'PBI 101',
+				'System.WorkItemType': 'Product Backlog Item',
+				'System.State': 'Active',
+			},
+			relations: [
+				{
+					rel: 'Microsoft.VSTS.Common.Affects-Reverse',
+					url: 'https://dev.azure.com/example/_apis/wit/workItems/303',
+				},
+			],
+		};
+		const pbi102 = {
+			id: 102,
+			fields: {
+				'System.Title': 'PBI 102',
+				'System.WorkItemType': 'Product Backlog Item',
+				'System.State': 'Active',
+			},
+			relations: [
+				{
+					rel: 'Microsoft.VSTS.Common.Affects-Reverse',
+					url: 'https://dev.azure.com/example/_apis/wit/workItems/303',
+				},
+			],
+		};
+		const sharedIssue = {
+			id: 303,
+			fields: {
+				'System.Title': 'Shared Issue',
+				'System.WorkItemType': 'Issue',
+				'System.State': 'Done',
+			},
+			relations: [
+				{
+					rel: 'ArtifactLink',
+					url: 'vstfs:///Git/PullRequestId/project-guid/repo-a/501',
+				},
+			],
+		};
+
+		mockWitApi.getWorkItemsBatch
+			.mockResolvedValueOnce([pbi101, pbi102])
+			.mockResolvedValueOnce([sharedIssue]);
+		mockGitApi.getPullRequest.mockImplementation(
+			async (repositoryId: string, pullRequestId: number, projectId?: string) => ({
+				repository: { id: repositoryId, name: 'HRMS.Web' },
+				pullRequestId,
+				artifactId: `vstfs:///Git/PullRequestId/${projectId}/${repositoryId}/${pullRequestId}`,
+				title: `PR ${pullRequestId}`,
+				createdBy: { displayName: 'Alice' },
+				status: PullRequestStatus.Completed,
+				targetRefName: 'refs/heads/main',
+				url: `https://dev.azure.com/example/project/_git/${repositoryId}/pullrequest/${pullRequestId}`,
+				lastMergeCommit: { commitId: `merge-${pullRequestId}` },
+				lastMergeSourceCommit: { commitId: `source-${pullRequestId}` },
+				lastMergeTargetCommit: { commitId: `target-${pullRequestId}` },
+			}),
+		);
+
+		const result = await getWorkItemPullRequests(mockClient, {
+			ids: '101,102',
+			confirmUnfiltered: true,
+			includeAffectedByLinks: true,
+		});
+
+		expect(result.stage).toBe('complete');
+		expect(result.candidateTotal).toBe(1);
+		expect(result.results).toHaveLength(1);
+		expect(result.results?.[0]).toMatchObject({
+			pullRequestId: 501,
+			relatedWorkItemIds: [303],
+			requestedWorkItemIds: [101, 102],
+			affectedByWorkItemIds: [303],
+			childWorkItemIds: [],
+		});
+		expect(mockGitApi.getPullRequest).toHaveBeenCalledTimes(1);
+	});
 });

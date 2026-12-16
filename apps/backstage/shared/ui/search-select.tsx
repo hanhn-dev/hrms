@@ -52,8 +52,8 @@ export function SearchSelect(props: SelectProps): React.JSX.Element {
         ...showSearchConfig,
         onSearch: handleSearch,
         searchValue: query,
-        // Default to label so options with id values still match typed display names.
-        optionFilterProp: optionFilterProp ?? "label",
+        // Prefer label; also search value so path-backed options (sprints, areas) match team names.
+        optionFilterProp: optionFilterProp ?? ["label", "value"],
         ...(filterOption !== undefined ? { filterOption } : {}),
         ...(autoClearSearchValue !== undefined ? { autoClearSearchValue } : {}),
       }}

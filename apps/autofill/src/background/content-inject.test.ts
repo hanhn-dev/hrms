@@ -21,13 +21,14 @@ describe("needsContentScriptInject", () => {
 });
 
 describe("shouldPrepareContentScripts", () => {
-  it("prepares for pick, pick-fill, pick-type, and scan (positive)", () => {
+  it("prepares for pick, pick-fill, pick-type, scan, and run test case (positive)", () => {
     expect(shouldPrepareContentScripts(MESSAGE.START_PICK_SCAN)).toBe(true);
     expect(shouldPrepareContentScripts(MESSAGE.START_PICK_FILL)).toBe(true);
     expect(shouldPrepareContentScripts(MESSAGE.START_PICK_AUTO_TYPE)).toBe(
       true,
     );
     expect(shouldPrepareContentScripts(MESSAGE.SCAN)).toBe(true);
+    expect(shouldPrepareContentScripts(MESSAGE.RUN_TEST_CASE)).toBe(true);
   });
 
   it("does not prepare for instant fill (negative)", () => {

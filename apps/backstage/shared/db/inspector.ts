@@ -26,6 +26,8 @@ export function hrmsConfigToInspectorConfig(
       ssl: mssql.options.encrypt,
       trustServerCertificate: mssql.options.trustServerCertificate,
       sqlitePath: undefined,
+      // Backstage gates SP execute at the writes/HMAC layer.
+      allowExecute: true,
     };
   }
   return {
@@ -40,6 +42,8 @@ export function hrmsConfigToInspectorConfig(
     ssl: config.encrypt ?? false,
     trustServerCertificate: config.trustServerCertificate ?? true,
     sqlitePath: undefined,
+    // Backstage gates SP execute at the writes/HMAC layer.
+    allowExecute: true,
   };
 }
 

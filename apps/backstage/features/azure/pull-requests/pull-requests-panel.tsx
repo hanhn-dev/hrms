@@ -18,6 +18,7 @@ import {
   type PullRequestSearchOptions,
   type PullRequestSearchResult,
 } from "@/features/azure/pull-requests/queries";
+import { rememberRecentPullRequestSearch } from "@/features/azure/pull-requests/recent-pull-request-searches";
 import { mergePullRequestResults } from "@/features/azure/pull-requests/result-page";
 
 export function PullRequestsPanel({
@@ -43,6 +44,7 @@ export function PullRequestsPanel({
       setResult(response);
       setSubmittedCriteria(criteria);
       setSelectedRowKeys([]);
+      rememberRecentPullRequestSearch(criteria);
       const pullRequestIds = (response.results ?? []).map((candidate) => candidate.pullRequestId);
       setDoneIds(new Set(await getDonePullRequestIds(pullRequestIds)));
     } catch (lookupError) {

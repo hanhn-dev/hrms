@@ -2,6 +2,21 @@
 
 import type { PersonaId } from "@/features/personas";
 import type { ScenarioId } from "@/features/scenarios";
+import type {
+  TestCase,
+  TestCaseReport,
+  StepResult,
+} from "@/features/step-runner/schema";
+
+export type {
+  AssertKind,
+  StepAction,
+  StepResult,
+  StepResultStatus,
+  TestCase,
+  TestCaseReport,
+  TestStep,
+} from "@/features/step-runner/schema";
 
 export const MESSAGE = {
   SCAN: "autofill/SCAN",
@@ -40,6 +55,18 @@ export const MESSAGE = {
   STOP_NETWORK_CAPTURE: "autofill/STOP_NETWORK_CAPTURE",
   /** Popup → background: current rows for the active tab, slowest first. */
   GET_NETWORK_CAPTURE: "autofill/GET_NETWORK_CAPTURE",
+  /** Popup → background: load saved step-based test cases. */
+  GET_TEST_CASES: "autofill/GET_TEST_CASES",
+  /** Popup → background: replace saved step-based test cases. */
+  SET_TEST_CASES: "autofill/SET_TEST_CASES",
+  /** Popup → content (via SW): run one test case on the active tab. */
+  RUN_TEST_CASE: "autofill/RUN_TEST_CASE",
+  /** Popup → content (via SW): abort an in-progress test case. */
+  CANCEL_TEST_CASE: "autofill/CANCEL_TEST_CASE",
+  /** Content → background (+ popup): per-step progress while a case runs. */
+  TEST_CASE_PROGRESS: "autofill/TEST_CASE_PROGRESS",
+  /** Popup → background: last completed test-case report. */
+  GET_LAST_TEST_REPORT: "autofill/GET_LAST_TEST_REPORT",
 } as const;
 
 /** Persisted floating-action-button coordinates (CSS px). */
@@ -185,10 +212,18 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface RunTestCaseResponse {
+  ok: true;
+  report: TestCaseReport;
+  /** True when this frame had nothing to run (empty / no form). */
+  started?: boolean;
+}
+
 export type AutofillResponse =
   | ScanResponse
   | FillResponse
   | AutoTypeResponse
+  | RunTestCaseResponse
   | ErrorResponse
   | {
       ok: true;
@@ -338,6 +373,43 @@ export interface NetworkCaptureResponse {
   rows: NetworkTimingRow[];
 }
 
+export interface GetTestCasesRequest {
+  type: typeof MESSAGE.GET_TEST_CASES;
+}
+
+export interface SetTestCasesRequest {
+  type: typeof MESSAGE.SET_TEST_CASES;
+  cases: TestCase[];
+}
+
+export interface RunTestCaseRequest {
+  type: typeof MESSAGE.RUN_TEST_CASE;
+  testCase: TestCase;
+  personaId?: PersonaId;
+  scenarioId?: ScenarioId;
+  typingDelayMs?: number;
+  startWithInvalid?: boolean;
+  overwriteExistingValues?: boolean;
+  rootSelector?: string;
+  useMarkedRoot?: boolean;
+}
+
+export interface CancelTestCaseRequest {
+  type: typeof MESSAGE.CANCEL_TEST_CASE;
+}
+
+export interface TestCaseProgressMessage {
+  type: typeof MESSAGE.TEST_CASE_PROGRESS;
+  testCaseId: string;
+  stepIndex: number;
+  stepCount: number;
+  result: StepResult;
+}
+
+export interface GetLastTestReportRequest {
+  type: typeof MESSAGE.GET_LAST_TEST_REPORT;
+}
+
 export type AutofillRequest =
   | ScanRequest
   | FillRequest
@@ -361,4 +433,9 @@ export type AutofillRequest =
   | SetCustomHostsRequest
   | StartNetworkCaptureRequest
   | StopNetworkCaptureRequest
-  | GetNetworkCaptureRequest;
+  | GetNetworkCaptureRequest
+  | GetTestCasesRequest
+  | SetTestCasesRequest
+  | RunTestCaseRequest
+  | CancelTestCaseRequest
+  | GetLastTestReportRequest;

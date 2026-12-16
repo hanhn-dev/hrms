@@ -36,8 +36,19 @@ describe('SQLite catalog services', () => {
     expect(catalog.engine).toBe('sqlite');
     expect(catalog.schemas).toEqual(['main']);
     expect(catalog.objects.map((object) => object.name)).toEqual(['posts', 'users']);
+    expect(catalog.truncated).toBe(false);
     expect(catalog.relationships).toHaveLength(1);
     expect(catalog.relationships[0]?.label).toContain('posts.user_id');
+  });
+
+  it('filters catalog objects by nameContains', async () => {
+    const db = createSqliteTestDatabase(seedSql);
+    databases.push(db);
+
+    const catalog = await getCatalog(db.config, { nameContains: 'post' });
+
+    expect(catalog.objects.map((object) => object.name)).toEqual(['posts']);
+    expect(catalog.truncated).toBe(false);
   });
 
   it('returns column and relationship details for a schema-qualified table', async () => {

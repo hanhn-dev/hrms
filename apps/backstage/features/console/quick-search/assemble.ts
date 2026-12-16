@@ -8,8 +8,10 @@ import {
 } from "@/features/console/quick-search/hrefs";
 import { rankConsoleHits } from "@/features/console/quick-search/rank";
 import { relatedTargets } from "@/features/console/quick-search/related-pages";
+import { matchingAppPages } from "@/features/console/quick-search/pages";
 import {
   matchingConsoleScreens,
+  OVERVIEW_SCREEN_EMPLOYER_ID,
   screenEmployerIds,
 } from "@/features/console/quick-search/screens";
 import type { ConsoleSearchHit } from "@/features/console/quick-search/types";
@@ -38,6 +40,7 @@ export function assembleConsoleHits(
   records: ConsoleQuickSearchRecords,
   employerId: number | null,
   features: readonly FeatureSearchDoc[] = [],
+  roles: readonly string[] = [],
 ): ConsoleSearchHit[] {
   const hits: ConsoleSearchHit[] = [];
 
@@ -122,7 +125,7 @@ export function assembleConsoleHits(
         employerNames.set(employee.employerId, employee.employerName);
       }
     }
-    const ids =
+    const fromSql =
       employerId != null
         ? [employerId]
         : screenEmployerIds([
@@ -134,6 +137,7 @@ export function assembleConsoleHits(
             ...records.uploads.map((row) => row.employerId),
             ...records.changeRequests.map((row) => row.employerId),
           ]);
+    const ids = fromSql.length > 0 ? fromSql : [OVERVIEW_SCREEN_EMPLOYER_ID];
     for (const id of ids) {
       for (const screen of screens) {
         const href = employerScreenHref(id, screen.suffix);
@@ -152,6 +156,17 @@ export function assembleConsoleHits(
         );
       }
     }
+  }
+
+  for (const page of matchingAppPages(query, roles)) {
+    pushHit(hits, {
+      id: `page:${page.href}`,
+      group: "pages",
+      title: page.label,
+      subtitle: page.href,
+      href: page.href,
+      employerId: null,
+    });
   }
 
   for (const role of records.roles) {

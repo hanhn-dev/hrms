@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TimeFrame } from 'azure-devops-node-api/interfaces/WorkInterfaces.js';
+import { TreeStructureGroup } from 'azure-devops-node-api/interfaces/WorkItemTrackingInterfaces.js';
 import type { AzureDevOpsClient } from '../client.js';
 import type { AzureDevOpsConfig } from '../types.js';
-import { getIterationWorkItems, listTeamIterations } from '../iterations.js';
+import {
+  getIterationWorkItems,
+  listProjectIterations,
+  listTeamIterations,
+  toWorkItemIterationPath,
+} from '../iterations.js';
 
 const mockConfig: AzureDevOpsConfig = {
   orgUrl: 'https://dev.azure.com/myorg',
@@ -18,6 +24,7 @@ const mockWitApi = {
   queryByWiql: vi.fn(),
   getWorkItems: vi.fn(),
   getWorkItemsBatch: vi.fn(),
+  getClassificationNode: vi.fn(),
 };
 
 const mockClient = {
@@ -26,6 +33,70 @@ const mockClient = {
   getWorkApi: vi.fn().mockResolvedValue(mockWorkApi),
   getWorkItemTrackingApi: vi.fn().mockResolvedValue(mockWitApi),
 } as unknown as AzureDevOpsClient;
+
+describe('toWorkItemIterationPath', () => {
+  it('strips the Iteration segment from classification paths', () => {
+    expect(toWorkItemIterationPath('\\MyProject\\Iteration\\Team Sprinter\\Sprint 1', 'MyProject')).toBe(
+      'MyProject\\Team Sprinter\\Sprint 1',
+    );
+    expect(toWorkItemIterationPath('\\MyProject\\Iteration', 'MyProject')).toBe('MyProject');
+  });
+});
+
+describe('listProjectIterations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('flattens the classification tree into work-item iteration paths', async () => {
+    mockWitApi.getClassificationNode.mockResolvedValue({
+      name: 'Iteration',
+      path: '\\MyProject\\Iteration',
+      children: [
+        {
+          id: 10,
+          identifier: 'guid-team',
+          name: 'Team Sprinter',
+          path: '\\MyProject\\Iteration\\Team Sprinter',
+          children: [
+            {
+              id: 11,
+              identifier: 'guid-sprint',
+              name: 'Sprint 63 (18- Nov - 1-Dec)',
+              path: '\\MyProject\\Iteration\\Team Sprinter\\PSI-16\\Sprint 63 (18- Nov - 1-Dec)',
+              attributes: {
+                startDate: '2025-11-18T00:00:00Z',
+                finishDate: '2025-12-01T00:00:00Z',
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = await listProjectIterations(mockClient);
+
+    expect(mockWitApi.getClassificationNode).toHaveBeenCalledWith(
+      'MyProject',
+      TreeStructureGroup.Iterations,
+      undefined,
+      10,
+    );
+    expect(result.map((iteration) => iteration.path)).toEqual([
+      'MyProject\\Team Sprinter\\PSI-16\\Sprint 63 (18- Nov - 1-Dec)',
+      'MyProject\\Team Sprinter',
+    ]);
+    expect(result[0]!.name).toBe('Sprint 63 (18- Nov - 1-Dec)');
+    expect(result[0]!.startDate).toBe('2025-11-18T00:00:00.000Z');
+  });
+
+  it('wraps classification API errors', async () => {
+    mockWitApi.getClassificationNode.mockRejectedValue(new Error('boom'));
+    await expect(listProjectIterations(mockClient)).rejects.toThrow(
+      'Azure DevOps iteration path error: boom',
+    );
+  });
+});
 
 describe('listTeamIterations', () => {
   beforeEach(() => {

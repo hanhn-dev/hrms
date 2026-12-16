@@ -65,6 +65,7 @@ vite.config.ts          CRX plugin, @ alias, port 9100, outDir dist
 | `auto-type` | `src/features/auto-type` | Per-character typing |
 | `personas` | `src/features/personas` | Valid vs invalid email/phone profiles |
 | `scenarios` | `src/features/scenarios` | My Details packs (IFSC, employment dates, contact) |
+| `step-runner` | `src/features/step-runner` | Declarative UI test cases (fill/click/wait/assert) |
 | `popup` | `src/features/popup` | Extension popup panels |
 | `float-menu` | `src/features/float-menu` | Top-frame FAB + menu |
 | `context-menu` | `src/features/context-menu` | Menu ids registered by the SW |
@@ -105,6 +106,8 @@ Context menus stay on the built-in patterns only. Custom hosts get the action bu
 | `autofill:lastFillReport` | session | No |
 | `autofill:customHosts` | `local` | Yes |
 | `autofill:fabPosition` | `local` | Yes |
+| `autofill:testCases` | `local` | Yes |
+| `autofill:lastTestReport` | `local` | Yes |
 
 Popup and content script read/write these through `GET_*` / `SET_*` / `FIELDS_UPDATED` / `FILL_REPORT_UPDATED`. `normalizeSettings` drops unknown persona and scenario ids back to defaults.
 
@@ -112,7 +115,7 @@ Popup and content script read/write these through `GET_*` / `SET_*` / `FIELDS_UP
 
 Re-injecting CRXJS content scripts (`chrome.scripting.executeScript({ files })`) flashes or reloads the tab. Policy is in `src/background/content-inject.ts`:
 
-- `shouldPrepareContentScripts` is true only for `SCAN`, `START_PICK_SCAN`, `START_PICK_FILL`, `START_PICK_AUTO_TYPE`.
+- `shouldPrepareContentScripts` is true only for `SCAN`, `START_PICK_SCAN`, `START_PICK_FILL`, `START_PICK_AUTO_TYPE`, `RUN_TEST_CASE`.
 - Instant `FILL` and `AUTO_TYPE` must **not** probe or inject first. `sendToTab` tries `tabs.sendMessage` / `__FORM_AUTOFILL__.dispatch` and injects only when the content API is missing.
 - Readiness is `globalThis.__FORM_AUTOFILL__.dispatch` in the isolated world, not "script tag exists".
 
@@ -166,6 +169,15 @@ Chrome serializes that function with `toString()`. It must stay **self-contained
 Pass an `AbortSignal` to `typeKeystroke` / `autoTypeField` / `autoTypeFields` so Esc or **Stop typing** can interrupt a long form. Cancel leaves already-typed fields as they are, blurs the current control, and marks the rest `skipped` with reason `Cancelled` (`cancelled: true` on the result — not a failure). `MESSAGE.CANCEL_AUTO_TYPE` fans out to every frame; the content script keeps one module-level typing session and aborts it. Esc prefers cancel over closing the FAB.
 
 `startTypeHighlight` / `endTypeHighlight` (`type-session.ts`) pin a pick-style blue overlay (`#form-autofill-type-highlight`) on the form/section wrapper for the whole job. Skip `document` / `body`. Always end the highlight in `finally`, including after cancel. Do not reuse `startFillSession` — portals must stay visible for validation QA.
+
+## Step-based test cases
+
+`features/step-runner` lets QA author ordered UI steps in the popup and run them on the active tab. Steps: `fill`, `type`, `click`, `wait`, `assert` (`visible` | `textContains` | `valueEquals`). Fail-fast on the first failure; Esc / **Stop** aborts via `CANCEL_TEST_CASE`.
+
+- Contract: `GET_TEST_CASES` / `SET_TEST_CASES` / `RUN_TEST_CASE` / `CANCEL_TEST_CASE` / `TEST_CASE_PROGRESS` / `GET_LAST_TEST_REPORT` in `messaging.ts`.
+- Zod validation lives in `features/step-runner/schema.ts`. Persist cases under `autofill:testCases` (local).
+- Content script runs `runTestCase` and reports per-step progress. Do **not** overload `features/scenarios` for multi-step UI — those packs are field-value overlays only.
+- SW must import runner helpers via subpaths (`schema.ts` / `runner.ts`), not the feature barrel, so the React `TestCasesPanel` stays out of the service worker.
 
 ## Personas and scenarios
 

@@ -6,6 +6,7 @@ import type { DatabaseMcpConfig } from '@hrms/database-inspector';
 import { createAddRelationshipHandler } from './tools/add-relationship.js';
 import { createAlterTableHandler } from './tools/alter-table.js';
 import { createCreateTableHandler } from './tools/create-table.js';
+import { createExecuteSelectHandler } from './tools/execute-select.js';
 import { createGetCatalogHandler } from './tools/get-catalog.js';
 import { createGetObjectDetailsHandler } from './tools/get-object-details.js';
 import { createExecuteStoredProcedureHandler } from './tools/execute-stored-procedure.js';
@@ -29,11 +30,13 @@ export function createServer(config: DatabaseMcpConfig): McpServer {
   registerTool(
     server,
     'db_get_catalog',
-    'Return the current database catalog for the configured database connection.',
+    'Return the current database catalog for the configured database connection. Use nameContains and kinds to narrow large databases; results default to 100 objects (max 500).',
     {
       schema: z.string().min(1).optional(),
       kinds: z.array(z.enum(['table', 'view', 'storedProcedure', 'trigger', 'function', 'sequence'])).optional(),
       includeRelationships: z.boolean().optional(),
+      nameContains: z.string().min(1).optional(),
+      limit: z.number().int().min(1).max(500).optional(),
     },
     createGetCatalogHandler(config),
   );
@@ -41,12 +44,16 @@ export function createServer(config: DatabaseMcpConfig): McpServer {
   registerTool(
     server,
     'db_get_object_details',
-    'Return detailed metadata for one schema-qualified database object.',
+    'Return detailed metadata for one schema-qualified database object. Set includeStructure=true for indexes, table triggers, and constraints.',
     {
       schema: z.string().min(1),
       name: z.string().min(1),
       kind: z.enum(['table', 'view', 'storedProcedure', 'trigger', 'function', 'sequence']),
       includeDependents: z.boolean().optional(),
+      includeRelationships: z.boolean().optional(),
+      includeDefinition: z.boolean().optional(),
+      includeDependencies: z.boolean().optional(),
+      includeStructure: z.boolean().optional(),
     },
     createGetObjectDetailsHandler(config),
   );
@@ -154,8 +161,19 @@ export function createServer(config: DatabaseMcpConfig): McpServer {
 
   registerTool(
     server,
+    'db_execute_select',
+    'Run a single read-only SELECT or WITH…SELECT against the configured database. Rejects DML/DDL/EXEC and multi-statement batches. Default maxRows 200 (hard cap 500). Supported for SQL Server and SQLite.',
+    {
+      sql: z.string().min(1),
+      maxRows: z.number().int().min(1).max(500).optional(),
+    },
+    createExecuteSelectHandler(config),
+  );
+
+  registerTool(
+    server,
     'db_execute_stored_procedure',
-    'Bind a JSON payload onto a named stored procedure by parameter name (case-insensitive, @-stripped) and execute it. Nested objects/arrays are JSON-stringified for string parameters. SQL Server only. Use db_get_object_details to inspect parameter names first. Pass dryRun=true to preview binds without executing.',
+    'Bind a JSON payload onto a named stored procedure by parameter name (case-insensitive, @-stripped) and execute it. Nested objects/arrays are JSON-stringified for string parameters. SQL Server only. Disabled unless DB_MCP_ALLOW_EXECUTE=true. Use db_get_object_details to inspect parameter names first. Pass dryRun=true to preview binds without executing.',
     {
       schema: z.string().min(1),
       name: z.string().min(1),

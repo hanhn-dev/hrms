@@ -6,6 +6,7 @@ import {
   normalizeDefinition,
   normalizeRoutineParameterMode,
 } from './shared.js';
+import { applyCatalogNameAndLimit } from '../catalog-query.js';
 import type {
   CatalogQuery,
   DatabaseCatalog,
@@ -93,7 +94,7 @@ export async function getOracleCatalog(
       ORDER BY owner, object_name
     `, [], { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows ?? []) as OracleCatalogRow[];
 
-    const objects: DatabaseObjectSummary[] = objectRows
+    const allObjects: DatabaseObjectSummary[] = objectRows
       .map((row: OracleCatalogRow) => {
         const kind = ORACLE_OBJECT_TYPES.get(String(row.OBJECT_TYPE));
         return kind ? { row, kind } : null;
@@ -102,6 +103,7 @@ export async function getOracleCatalog(
       .filter(({ row, kind }: { row: OracleCatalogRow; kind: DatabaseObjectKind }) => matchesCatalogFilter(schemaFilter, kinds, String(row.SCHEMA_NAME), kind))
       .map(({ row, kind }: { row: OracleCatalogRow; kind: DatabaseObjectKind }) => createSummary(String(row.SCHEMA_NAME), String(row.OBJECT_NAME), kind, supportsDefinition(kind)));
 
+    const { objects, truncated, warnings } = applyCatalogNameAndLimit(allObjects, query);
     const visibleObjectIds = new Set(objects.map((object) => object.id));
     const relationships = query.includeRelationships
       ? await loadOracleCatalogRelationships(connection, visibleObjectIds)
@@ -112,7 +114,8 @@ export async function getOracleCatalog(
       schemas: [...new Set(objects.map((object) => object.schema))],
       objects,
       relationships,
-      warnings: [],
+      warnings,
+      truncated,
     };
   } finally {
     await connection.close().catch(() => undefined);

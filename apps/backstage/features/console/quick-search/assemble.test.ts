@@ -46,6 +46,42 @@ describe("assembleConsoleHits", () => {
     assert.deepEqual(assembleConsoleHits("zz", emptyConsoleSearch(), null), []);
   });
 
+  it("opens a matching screen on employer 10 when overview has no employer context", () => {
+    const hits = assembleConsoleHits("inspector", emptyConsoleSearch(), null);
+    assert.ok(
+      hits.some(
+        (hit) =>
+          hit.group === "screens" &&
+          hit.title === "Inspector" &&
+          hit.href === "/employers/10/inspector" &&
+          hit.employerId === 10,
+      ),
+    );
+  });
+
+  it("lists role-filtered app pages alongside empty SQL results", () => {
+    const hits = assembleConsoleHits("wiki", emptyConsoleSearch(), null, [], [
+      "Backstage.Employers",
+    ]);
+    assert.ok(
+      hits.some(
+        (hit) =>
+          hit.group === "pages" && hit.title === "Wiki" && hit.href === "/wiki" && hit.employerId == null,
+      ),
+    );
+    assert.equal(
+      assembleConsoleHits("azure", emptyConsoleSearch(), null, [], ["Backstage.Employers"]).some(
+        (hit) => hit.group === "pages" && hit.href === "/azure",
+      ),
+      false,
+    );
+    assert.ok(
+      assembleConsoleHits("azure", emptyConsoleSearch(), null, [], ["Backstage.Admin"]).some(
+        (hit) => hit.group === "pages" && hit.href === "/azure",
+      ),
+    );
+  });
+
   it("links a resignation id to the case detail", () => {
     const records = emptyConsoleSearch();
     records.separations = [

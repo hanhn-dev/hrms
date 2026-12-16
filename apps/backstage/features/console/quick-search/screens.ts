@@ -1,5 +1,8 @@
 import { fuzzyTextMatch } from "@/features/console/quick-search/fuzzy";
 
+/** Employer used for Screens hits on HRMS overview when no employer context exists. */
+export const OVERVIEW_SCREEN_EMPLOYER_ID = 10;
+
 export type ConsoleScreen = {
   label: string;
   suffix: string;
@@ -9,7 +12,13 @@ export type ConsoleScreen = {
 export const CONSOLE_SCREENS: readonly ConsoleScreen[] = [
   { label: "Employer", suffix: "", keywords: ["employer", "overview", "settings"] },
   { label: "Employees", suffix: "/employees", keywords: ["employees", "employee"] },
+  { label: "Ops Desk", suffix: "/ops-desk", keywords: ["ops desk", "ops", "reproduce", "graylog", "troubleshoot"] },
   { label: "Incident Trace", suffix: "/incident-trace", keywords: ["incident trace", "incident"] },
+  {
+    label: "Error Trace",
+    suffix: "/error-trace",
+    keywords: ["error trace", "error", "client error", "reproduce error", "stack"],
+  },
   { label: "Features", suffix: "/features", keywords: ["features", "feature", "feature desk"] },
   { label: "Roles", suffix: "/roles", keywords: ["roles", "role"] },
   { label: "Menu", suffix: "/menu", keywords: ["menu"] },

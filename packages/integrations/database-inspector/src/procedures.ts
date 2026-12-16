@@ -78,11 +78,43 @@ export async function executeStoredProcedure(
   config: DatabaseMcpConfig,
   request: ExecuteStoredProcedureRequest,
 ): Promise<StoredProcedureExecutionResult> {
+  if (!config.allowExecute) {
+    return disabledStoredProcedureExecution(config.engine, request);
+  }
+
   if (config.engine === 'sqlserver') {
     return executeSqlServerStoredProcedure(config, request);
   }
 
   return unsupportedStoredProcedureExecution(config.engine, request);
+}
+
+function disabledStoredProcedureExecution(
+  engine: DatabaseEngine,
+  request: ExecuteStoredProcedureRequest,
+): StoredProcedureExecutionResult {
+  const message =
+    'db_execute_stored_procedure is disabled. Set DB_MCP_ALLOW_EXECUTE=true to enable.';
+
+  return {
+    ok: false,
+    operation: 'db_execute_stored_procedure',
+    engine,
+    affectedObjects: [`${request.schema}.${request.name}`],
+    sql: [],
+    message,
+    warnings: [],
+    error: message,
+    boundParameters: [],
+    unmatchedPayloadKeys: [],
+    omittedParameters: [],
+    dryRun: request.dryRun === true,
+    recordsets: null,
+    output: null,
+    returnValue: null,
+    rowsAffected: null,
+    executionPlans: null,
+  };
 }
 
 function unsupportedStoredProcedureExecution(

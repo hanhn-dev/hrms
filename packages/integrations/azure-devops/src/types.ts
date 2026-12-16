@@ -232,12 +232,18 @@ export type PullRequestSortField = 'mergedDate' | 'pullRequestId';
 export type PullRequestSortDirection = 'asc' | 'desc';
 export type PullRequestLookupStage = 'needs_refinement' | 'complete';
 export type PullRequestLookupIssueStatus = 'invalid' | 'not_found' | 'inaccessible';
-export type PullRequestLinkSource = 'requested' | 'child';
+export type PullRequestLinkSource = 'requested' | 'child' | 'affectedBy';
 
 export interface WorkItemPullRequestLookupRequest {
   readonly ids: string;
   /** Set false for a direct-only lookup; explicit hierarchy lookups keep the existing child-link behavior. */
   readonly includeChildLinks?: boolean;
+  /**
+   * When true, also follow direct Affected By / Affects / Dependency links on the
+   * requested items and include PRs on those work items (and their children when
+   * includeChildLinks is not false). Default false.
+   */
+  readonly includeAffectedByLinks?: boolean;
   readonly authors?: readonly string[];
   readonly targetBranches?: readonly string[];
   readonly statuses?: readonly string[];
@@ -278,6 +284,7 @@ export interface PullRequestCandidate {
   readonly relatedWorkItemIds: readonly number[];
   readonly requestedWorkItemIds: readonly number[];
   readonly childWorkItemIds: readonly number[];
+  readonly affectedByWorkItemIds: readonly number[];
 }
 
 export interface PullRequestFilterFacets {

@@ -32,6 +32,7 @@ export function createSqliteTestDatabase(seedSql: string): SqliteTestDatabase {
       ssl: false,
       trustServerCertificate: false,
       sqlitePath: filePath,
+      allowExecute: false,
     },
     query<T>(sql: string): T[] {
       const connection = new DatabaseSync(filePath, { open: true, readOnly: true });

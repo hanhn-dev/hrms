@@ -23,6 +23,8 @@ import type {
   DatabaseRelationship,
   DatabaseTrigger,
   DependencySummary,
+  ExecuteSelectRequest,
+  ExecuteSelectResult,
   ExecuteStoredProcedureRequest,
   ObjectDetailsRequest,
   ProcedureParameterDescriptor,
@@ -39,11 +41,15 @@ import {
 } from './shared.js';
 import { buildPlanCaptureBatch, extractPlanCaptureRow } from './plan-capture.js';
 import { splitShowplanRecordsets } from './showplan-recordsets.js';
+import { buildSqlServerConnectionConfig } from './sqlserver-connect.js';
 import { mapSqlServerObjectType } from './sqlserver-object-type.js';
+import { applyCatalogNameAndLimit } from '../catalog-query.js';
+import { assertSelectOnly, wrapSelectForSqlServerLimit } from '../select-guard.js';
 
 export { mapSqlServerObjectType } from './sqlserver-object-type.js';
+export { buildSqlServerConnectionConfig, parseSqlServerHost } from './sqlserver-connect.js';
 
-type SqlServerObjectType = 'U' | 'V' | 'P' | 'FN' | 'IF' | 'TF' | 'SO';
+type SqlServerObjectType = 'U' | 'V' | 'P' | 'FN' | 'IF' | 'TF' | 'SO' | 'TR';
 
 type SqlServerCatalogRow = {
   schema_name: string;
@@ -123,7 +129,7 @@ const SQL_SERVER_CATALOG_SQL = `
       SELECT s.name AS schema_name, o.name AS object_name, o.type AS object_type
       FROM sys.objects AS o
       INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
-      WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'SO')
+      WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'SO', 'TR')
       ORDER BY s.name, o.name
     `;
 
@@ -138,7 +144,7 @@ export async function getSqlServerCatalog(
     const schemaFilter = query.schema?.trim();
     const objectRows = (await pool.request().query(SQL_SERVER_CATALOG_SQL)).recordset as SqlServerCatalogRow[];
 
-    const objects: DatabaseObjectSummary[] = objectRows
+    const allObjects: DatabaseObjectSummary[] = objectRows
       .map((row: SqlServerCatalogRow) => {
         const kind = mapSqlServerObjectType(row.object_type);
         return kind ? { row, kind } : null;
@@ -147,6 +153,7 @@ export async function getSqlServerCatalog(
       .filter(({ row, kind }: { row: SqlServerCatalogRow; kind: DatabaseObjectKind }) => matchesCatalogFilter(schemaFilter, kinds, row.schema_name, kind))
       .map(({ row, kind }: { row: SqlServerCatalogRow; kind: DatabaseObjectKind }) => createSummary(row.schema_name, row.object_name, kind, supportsDefinition(kind)));
 
+    const { objects, truncated, warnings } = applyCatalogNameAndLimit(allObjects, query);
     const visibleObjectIds = new Set(objects.map((object) => object.id));
     const relationships = query.includeRelationships
       ? await loadSqlServerCatalogRelationships(pool, visibleObjectIds)
@@ -157,7 +164,8 @@ export async function getSqlServerCatalog(
       schemas: [...new Set(objects.map((object) => object.schema))],
       objects,
       relationships,
-      warnings: [],
+      warnings,
+      truncated,
       queryScript: SQL_SERVER_CATALOG_SQL.trim(),
     };
   } finally {
@@ -417,20 +425,61 @@ async function connectSqlServer(config: DatabaseMcpConfig): Promise<SqlServerPoo
   const pool = new sql.ConnectionPool(
     config.connectionString
       ? config.connectionString
-      : {
-          server: requireString(config.host, 'DB_MCP_HOST'),
-          port: config.port ?? 1433,
-          database: requireString(config.database, 'DB_MCP_DATABASE'),
-          user: requireString(config.user, 'DB_MCP_USER'),
-          password: requireString(config.password, 'DB_MCP_PASSWORD'),
-          options: {
-            encrypt: config.ssl,
-            trustServerCertificate: config.trustServerCertificate,
-          },
-        },
+      : buildSqlServerConnectionConfig(config),
   );
 
   return pool.connect();
+}
+
+const DEFAULT_SELECT_MAX_ROWS = 200;
+const MAX_SELECT_ROWS = 500;
+
+export async function executeSqlServerSelect(
+  config: DatabaseMcpConfig,
+  request: ExecuteSelectRequest,
+): Promise<ExecuteSelectResult> {
+  const sqlText = assertSelectOnly(request.sql);
+  const maxRows = clampSelectRows(request.maxRows);
+  const wrapped = wrapSelectForSqlServerLimit(sqlText, maxRows + 1);
+  const pool = await connectSqlServer(config);
+
+  try {
+    const result = await pool.request().query(wrapped);
+    const recordset = (result.recordset ?? []) as Record<string, unknown>[];
+    const truncated = recordset.length > maxRows;
+    const limited = truncated ? recordset.slice(0, maxRows) : recordset;
+
+    return {
+      rows: limited.map(serializeSelectRow),
+      rowCount: limited.length,
+      truncated,
+      maxRows,
+      queryScript: wrapped,
+    };
+  } finally {
+    await pool.close().catch(() => undefined);
+  }
+}
+
+function clampSelectRows(maxRows: number | undefined): number {
+  if (maxRows === undefined || !Number.isFinite(maxRows)) {
+    return DEFAULT_SELECT_MAX_ROWS;
+  }
+  return Math.min(MAX_SELECT_ROWS, Math.max(1, Math.trunc(maxRows)));
+}
+
+function serializeSelectRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (value instanceof Date) {
+      out[key] = value.toISOString();
+    } else if (typeof value === 'bigint') {
+      out[key] = value.toString();
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 async function loadSqlServerCatalogRelationships(pool: SqlServerPool, visibleObjectIds: Set<string>): Promise<DatabaseRelationship[]> {
@@ -800,6 +849,7 @@ function databaseKindToSqlServerKind(kind: DatabaseObjectKind): string {
   if (kind === 'storedProcedure') return 'P';
   if (kind === 'function') return 'FN,IF,TF';
   if (kind === 'sequence') return 'SO';
+  if (kind === 'trigger') return 'TR';
   return '';
 }
 
@@ -1089,14 +1139,6 @@ async function loadSqlServerConstraints(
     })),
     script: loaded.script,
   };
-}
-
-function requireString(value: string | undefined, name: string): string {
-  if (!value) {
-    throw new Error(`${name} is required.`);
-  }
-
-  return value;
 }
 
 function supportsDefinition(kind: DatabaseObjectKind): boolean {

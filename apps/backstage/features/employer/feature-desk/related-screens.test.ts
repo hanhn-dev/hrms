@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { incidentTraceHref, relatedConsoleScreens } from "./related-screens.ts";
+import {
+  incidentTraceHref,
+  opsDeskRelatedHref,
+  relatedConsoleScreens,
+} from "./related-screens.ts";
 
 describe("relatedConsoleScreens", () => {
   it("links L&A Tasks to leave balances when an employee is set", () => {
@@ -30,6 +34,7 @@ describe("relatedConsoleScreens", () => {
       menu: "PayRoll",
     });
     assert.ok(links.some((item) => item.href === "/employers/10/logs"));
+    assert.ok(links.some((item) => item.href === "/employers/10/ops-desk"));
     assert.equal(
       links.some((item) => item.href.includes("/leave")),
       false,
@@ -44,5 +49,15 @@ describe("incidentTraceHref", () => {
       "/employers/10/incident-trace?employee=E100",
     );
     assert.equal(incidentTraceHref(10), "/employers/10/incident-trace");
+  });
+});
+
+describe("opsDeskRelatedHref", () => {
+  it("keeps the employee number on the Ops Desk link", () => {
+    assert.equal(
+      opsDeskRelatedHref(10, "E100"),
+      "/employers/10/ops-desk?employee=E100",
+    );
+    assert.equal(opsDeskRelatedHref(10), "/employers/10/ops-desk");
   });
 });

@@ -19,6 +19,7 @@ import {
   listGitFiles,
   listGitRepositories,
   readGitFilePair,
+  searchGitContent,
   searchGitPaths,
 } from '../git-trace.js';
 
@@ -237,6 +238,70 @@ describe('git trace', () => {
       false,
       { version: 'QA', versionType: GitVersionType.Branch },
     );
+  });
+
+  it('searches file contents with snippets and does not list the tree on miss', async () => {
+    mockGitApi.getRepository.mockResolvedValue({ id: 'repo-a', name: 'TDG HRMS' });
+    mockClient.postJson = vi.fn().mockResolvedValue({
+      infoCode: 0,
+      results: [
+        {
+          path: '/HRMS.CoreAPI/Handlers/Update.js',
+          fileName: 'Update.js',
+          matches: {
+            content: [
+              {
+                line: 42,
+                column: 10,
+                codeSnippet: 'message: "Employee ID is required."',
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const hits = await searchGitContent(
+      mockClient,
+      'repo-a',
+      'refs/heads/Dev',
+      'Employee ID is required.',
+    );
+
+    expect(hits).toEqual([
+      {
+        path: '/HRMS.CoreAPI/Handlers/Update.js',
+        fileName: 'Update.js',
+        matches: [
+          {
+            line: 42,
+            column: 10,
+            snippet: 'message: "Employee ID is required."',
+          },
+        ],
+      },
+    ]);
+    expect(mockGitApi.getItems).not.toHaveBeenCalled();
+    expect(mockClient.postJson).toHaveBeenCalledWith(
+      'https://almsearch.dev.azure.com/example/Sample%20Project/_apis/search/codesearchresults?api-version=7.1',
+      {
+        searchText: '"Employee ID is required."',
+        $skip: 0,
+        $top: 25,
+        filters: {
+          Project: ['Sample Project'],
+          Repository: ['TDG HRMS'],
+          Branch: ['Dev'],
+        },
+        includeFacets: false,
+        includeSnippet: true,
+      },
+    );
+  });
+
+  it('returns no content hits for a blank query without calling Azure', async () => {
+    await expect(searchGitContent(mockClient, 'repo-a', 'Dev', '  ')).resolves.toEqual([]);
+    expect(mockClient.postJson).not.toHaveBeenCalled();
   });
 
   it('maps commit author and work item ids and omits an empty path', async () => {

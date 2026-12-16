@@ -7,6 +7,7 @@ import {
   normalizeDefinition,
   normalizeRoutineParameterMode,
 } from './shared.js';
+import { applyCatalogNameAndLimit } from '../catalog-query.js';
 import type {
   CatalogQuery,
   DatabaseCatalog,
@@ -93,10 +94,11 @@ export async function getPostgresCatalog(
       ORDER BY schema_name, object_name
     `)).rows ?? []) as PostgresCatalogRow[];
 
-    const objects: DatabaseObjectSummary[] = objectRows
+    const allObjects: DatabaseObjectSummary[] = objectRows
       .filter((row: PostgresCatalogRow) => matchesCatalogFilter(schemaFilter, kinds, row.schema_name, row.object_kind))
       .map((row: PostgresCatalogRow) => createSummary(row.schema_name, row.object_name, row.object_kind, supportsDefinition(row.object_kind)));
 
+    const { objects, truncated, warnings } = applyCatalogNameAndLimit(allObjects, query);
     const visibleObjectIds = new Set(objects.map((object) => object.id));
     const relationships = query.includeRelationships
       ? await loadPostgresCatalogRelationships(client, visibleObjectIds)
@@ -107,7 +109,8 @@ export async function getPostgresCatalog(
       schemas: [...new Set(objects.map((object) => object.schema))],
       objects,
       relationships,
-      warnings: [],
+      warnings,
+      truncated,
     };
   } finally {
     await client.end().catch(() => undefined);

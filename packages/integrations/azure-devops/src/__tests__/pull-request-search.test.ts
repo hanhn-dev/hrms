@@ -6,9 +6,11 @@ import {
   filterPullRequestCandidates,
   intersectWorkItemIds,
   isPullRequestSearchCriteriaEmpty,
+  mergeCandidates,
   searchPullRequests,
 } from '../pull-request-search.js';
 import type { AzureDevOpsConfig, PullRequestCandidate, PullRequestSearchCriteria } from '../types.js';
+import * as pullRequestsModule from '../pull-requests.js';
 
 const mockConfig: AzureDevOpsConfig = {
   orgUrl: 'https://dev.azure.com/example',
@@ -54,6 +56,7 @@ function candidate(overrides: Partial<PullRequestCandidate> & { pullRequestId: n
     relatedWorkItemIds: [],
     requestedWorkItemIds: [],
     childWorkItemIds: [],
+    affectedByWorkItemIds: [],
     ...overrides,
   };
 }
@@ -347,5 +350,55 @@ describe('searchPullRequests', () => {
     );
     expect(statuses).not.toContain(PullRequestStatus.Abandoned);
     expect(mockGitApi.getPullRequestsByProject).toHaveBeenCalledTimes(2);
+  });
+
+  it('looks up work-item PRs with child and Affected By expansion enabled', async () => {
+    const getWorkItemPullRequestsSpy = vi
+      .spyOn(pullRequestsModule, 'getWorkItemPullRequests')
+      .mockResolvedValue({
+        stage: 'complete',
+        requestedCount: 1,
+        candidateTotal: 0,
+        matchingTotal: 0,
+        issues: [],
+        cherryPick: { commitHashes: [], command: null, skippedPullRequestIds: [] },
+        facets: null,
+        questions: null,
+        results: [],
+      });
+
+    await searchPullRequests(mockClient, criteria({ workItemIds: '101' }));
+
+    expect(getWorkItemPullRequestsSpy).toHaveBeenCalledWith(mockClient, {
+      ids: '101',
+      confirmUnfiltered: true,
+      includeChildLinks: true,
+      includeAffectedByLinks: true,
+    });
+
+    getWorkItemPullRequestsSpy.mockRestore();
+  });
+});
+
+describe('mergeCandidates', () => {
+  it('unions affectedByWorkItemIds when the same PR appears twice', () => {
+    const merged = mergeCandidates([
+      candidate({
+        pullRequestId: 501,
+        repositoryId: 'repo-a',
+        requestedWorkItemIds: [101],
+        affectedByWorkItemIds: [303],
+      }),
+      candidate({
+        pullRequestId: 501,
+        repositoryId: 'repo-a',
+        requestedWorkItemIds: [102],
+        affectedByWorkItemIds: [303, 404],
+      }),
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.requestedWorkItemIds).toEqual([101, 102]);
+    expect(merged[0]?.affectedByWorkItemIds).toEqual([303, 404]);
   });
 });

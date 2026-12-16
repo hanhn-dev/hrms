@@ -49,6 +49,7 @@ export async function GET(request: Request): Promise<NextResponse> {
               menu: doc.menu,
               submenu: doc.submenu,
             })),
+        gate.user.roles,
       ),
     });
   } catch (error) {

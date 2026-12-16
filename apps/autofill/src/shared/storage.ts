@@ -4,6 +4,8 @@ import {
   type FabPosition,
   type FillReport,
   type ScannedField,
+  type TestCase,
+  type TestCaseReport,
 } from "./messaging";
 import {
   DEFAULT_PERSONA_ID,
@@ -13,6 +15,11 @@ import {
   DEFAULT_SCENARIO_ID,
   isScenarioId,
 } from "@/features/scenarios";
+import {
+  parseTestCase,
+  parseTestCases,
+  testCaseReportSchema,
+} from "@/features/step-runner/schema";
 import { normalizeCustomHostInput } from "./allowed-hosts";
 
 /**
@@ -26,6 +33,8 @@ const SETTINGS_KEY = "autofill:settings";
 const FAB_POSITION_KEY = "autofill:fabPosition";
 const FILL_REPORT_KEY = "autofill:lastFillReport";
 const CUSTOM_HOSTS_KEY = "autofill:customHosts";
+const TEST_CASES_KEY = "autofill:testCases";
+const TEST_REPORT_KEY = "autofill:lastTestReport";
 
 export interface LastScanPayload {
   fields: ScannedField[];
@@ -151,4 +160,34 @@ export async function loadFabPosition(): Promise<FabPosition | null> {
 
 export async function saveFabPosition(position: FabPosition): Promise<void> {
   await chrome.storage.local.set({ [FAB_POSITION_KEY]: position });
+}
+
+/** Step-based test cases survive extension reloads. */
+export async function loadTestCases(): Promise<TestCase[]> {
+  const result = await chrome.storage.local.get(TEST_CASES_KEY);
+  return parseTestCases(result[TEST_CASES_KEY]);
+}
+
+export async function saveTestCases(cases: TestCase[]): Promise<TestCase[]> {
+  const next = parseTestCases(cases)
+    .map((entry) => parseTestCase(entry))
+    .filter((entry): entry is TestCase => entry != null);
+  await chrome.storage.local.set({ [TEST_CASES_KEY]: next });
+  return next;
+}
+
+export async function saveLastTestReport(
+  report: TestCaseReport,
+): Promise<void> {
+  const parsed = testCaseReportSchema.safeParse(report);
+  if (!parsed.success) {
+    return;
+  }
+  await chrome.storage.local.set({ [TEST_REPORT_KEY]: parsed.data });
+}
+
+export async function loadLastTestReport(): Promise<TestCaseReport | null> {
+  const result = await chrome.storage.local.get(TEST_REPORT_KEY);
+  const parsed = testCaseReportSchema.safeParse(result[TEST_REPORT_KEY]);
+  return parsed.success ? parsed.data : null;
 }

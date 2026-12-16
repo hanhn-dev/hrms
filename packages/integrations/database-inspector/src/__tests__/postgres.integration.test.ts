@@ -65,6 +65,7 @@ describePostgresIntegration('Postgres runtime integration', () => {
       ssl: false,
       trustServerCertificate: false,
       sqlitePath: undefined,
+      allowExecute: false,
     };
   });
 

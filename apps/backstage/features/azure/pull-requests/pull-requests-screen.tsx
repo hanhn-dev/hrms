@@ -20,6 +20,13 @@ const HELP = [
       "Paste work item IDs, or filter by module (area path), type, state, sprint, assignee, tags, and title. Multiple sprints are OR’d: results are pull requests linked to work items currently under those sprint paths (not merely opened during the sprint dates). Add a date range and authors to narrow the pull requests. Filled filters are combined. Values inside one list match any of those values. Blank filters are ignored.",
   },
   {
+    id: "work-item-links",
+    type: "info" as const,
+    title: "Work item search follows children and Affected By",
+    description:
+      "When you paste PBI or Issue IDs, the search also includes pull requests linked to child Tasks/Issues and to direct Affected By / Affects (and Dependency) linked work items. If two pasted items share the same Affected By work item, that pull request still appears once.",
+  },
+  {
     id: "cherry-pick",
     type: "info" as const,
     title: "Command only — nothing runs here",

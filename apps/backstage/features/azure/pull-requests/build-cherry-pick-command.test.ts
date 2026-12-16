@@ -25,6 +25,7 @@ function candidate(
     relatedWorkItemIds: [],
     requestedWorkItemIds: [],
     childWorkItemIds: [],
+    affectedByWorkItemIds: [],
     ...overrides,
   };
 }

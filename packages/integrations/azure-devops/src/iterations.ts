@@ -1,5 +1,9 @@
 import { TimeFrame, type TeamSettingsIteration } from 'azure-devops-node-api/interfaces/WorkInterfaces.js';
 import {
+  TreeStructureGroup,
+  type WorkItemClassificationNode,
+} from 'azure-devops-node-api/interfaces/WorkItemTrackingInterfaces.js';
+import {
   getAzureDevOpsErrorMessage,
   withAzureDevOpsTimeout,
   type AzureDevOpsClient,
@@ -7,11 +11,99 @@ import {
 import { listWorkItems } from './work-items.js';
 import type { AzureDevOpsConfig, TeamIteration, TeamIterationTimeframe, WorkItemSummary } from './types.js';
 
-function toIsoDate(value: Date | null | undefined): string | null {
-  if (value == null || Number.isNaN(value.getTime())) {
+/** Depth for project iteration classification tree (team → PSI → sprint). */
+const ITERATION_DEPTH = 10;
+
+function toIsoDate(value: Date | string | null | undefined): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+  }
+  if (Number.isNaN(value.getTime())) {
     return null;
   }
   return value.toISOString();
+}
+
+/**
+ * Converts a classification-node path (`\Project\Iteration\Team\Sprint`) into the
+ * iteration path stored on a work item (`Project\Team\Sprint`).
+ */
+export function toWorkItemIterationPath(nodePath: string, project: string): string {
+  const trimmed = nodePath.trim().replace(/^\\+/, '');
+  const iterationRoot = `${project}\\Iteration`;
+  if (trimmed === iterationRoot || trimmed === project) {
+    return project;
+  }
+
+  const iterationPrefix = `${iterationRoot}\\`;
+  if (trimmed.startsWith(iterationPrefix)) {
+    return `${project}\\${trimmed.slice(iterationPrefix.length)}`;
+  }
+
+  return trimmed;
+}
+
+function timeFrameFromDates(
+  startDate: string | null,
+  finishDate: string | null,
+): TeamIterationTimeframe | null {
+  if (startDate == null || finishDate == null) {
+    return null;
+  }
+  const start = Date.parse(startDate);
+  const finish = Date.parse(finishDate);
+  if (Number.isNaN(start) || Number.isNaN(finish)) {
+    return null;
+  }
+  const now = Date.now();
+  if (now < start) {
+    return 'future';
+  }
+  if (now > finish) {
+    return 'past';
+  }
+  return 'current';
+}
+
+function flattenIterationNodes(
+  node: WorkItemClassificationNode,
+  project: string,
+  iterations: TeamIteration[],
+  isRoot: boolean,
+): void {
+  if (!isRoot && typeof node.path === 'string') {
+    const path = toWorkItemIterationPath(node.path, project);
+    const name =
+      typeof node.name === 'string' && node.name.trim().length > 0
+        ? node.name.trim()
+        : (path.split('\\').at(-1) ?? path);
+    if (path.length > 0 && path !== project && name.length > 0) {
+      const startDate = toIsoDate(node.attributes?.['startDate'] as Date | string | null | undefined);
+      const finishDate = toIsoDate(node.attributes?.['finishDate'] as Date | string | null | undefined);
+      const id =
+        typeof node.identifier === 'string' && node.identifier.trim().length > 0
+          ? node.identifier.trim()
+          : typeof node.id === 'number'
+            ? String(node.id)
+            : path;
+      iterations.push({
+        id,
+        name,
+        path,
+        timeFrame: timeFrameFromDates(startDate, finishDate),
+        startDate,
+        finishDate,
+      });
+    }
+  }
+
+  for (const child of node.children ?? []) {
+    flattenIterationNodes(child, project, iterations, false);
+  }
 }
 
 function normalizeTimeFrame(timeFrame: TimeFrame | undefined): TeamIterationTimeframe | null {
@@ -52,6 +144,29 @@ function sortByStartThenFinishDesc(left: TeamIteration, right: TeamIteration): n
   const leftFinish = left.finishDate ?? '';
   const rightFinish = right.finishDate ?? '';
   return rightFinish.localeCompare(leftFinish);
+}
+
+/**
+ * Lists every iteration path in the project classification tree (all teams /
+ * PSIs / sprints). Prefer this for cross-team search UIs; use
+ * `listTeamIterations` when a specific team's backlog selection is required.
+ */
+export async function listProjectIterations(client: AzureDevOpsClient): Promise<TeamIteration[]> {
+  const project = client.config.project;
+  const witApi = await client.getWorkItemTrackingApi();
+
+  let root: WorkItemClassificationNode;
+  try {
+    root = await withAzureDevOpsTimeout(
+      witApi.getClassificationNode(project, TreeStructureGroup.Iterations, undefined, ITERATION_DEPTH),
+    );
+  } catch (error) {
+    throw new Error(`Azure DevOps iteration path error: ${getAzureDevOpsErrorMessage(error)}`);
+  }
+
+  const iterations: TeamIteration[] = [];
+  flattenIterationNodes(root, project, iterations, true);
+  return iterations.sort(sortByStartThenFinishDesc);
 }
 
 /**

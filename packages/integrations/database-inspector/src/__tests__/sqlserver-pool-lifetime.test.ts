@@ -69,6 +69,7 @@ const config = {
   ssl: false,
   trustServerCertificate: true,
   sqlitePath: undefined,
+  allowExecute: true,
 };
 
 describe('SQL Server procedure reads', () => {

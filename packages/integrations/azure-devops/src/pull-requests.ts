@@ -15,6 +15,12 @@ import { getRawWorkItemsWithRelations, resolveRawWorkItemsByIds } from './work-i
 
 const ARTIFACT_LINK_REL = 'ArtifactLink';
 const CHILD_LINK_REL = 'System.LinkTypes.Hierarchy-Forward';
+const AFFECTED_BY_LINK_RELS = new Set([
+  'Microsoft.VSTS.Common.Affects-Reverse',
+  'Microsoft.VSTS.Common.Affects-Forward',
+  'System.LinkTypes.Dependency-Reverse',
+  'System.LinkTypes.Dependency-Forward',
+]);
 const DEFAULT_SORT_FIELD: PullRequestSortField = 'pullRequestId';
 
 type CandidateAccumulator = {
@@ -22,6 +28,7 @@ type CandidateAccumulator = {
   readonly relatedWorkItemIds: Set<number>;
   readonly requestedWorkItemIds: Set<number>;
   readonly childWorkItemIds: Set<number>;
+  readonly affectedByWorkItemIds: Set<number>;
 };
 
 function isArtifactLinkRelation(relation: WorkItemRelation | undefined | null): relation is WorkItemRelation & { url: string } {
@@ -30,6 +37,18 @@ function isArtifactLinkRelation(relation: WorkItemRelation | undefined | null): 
 
 function isChildRelation(relation: WorkItemRelation | undefined | null): relation is WorkItemRelation & { url: string } {
   return relation !== null && relation !== undefined && relation.rel === CHILD_LINK_REL && typeof relation.url === 'string';
+}
+
+function isAffectedByRelation(
+  relation: WorkItemRelation | undefined | null,
+): relation is WorkItemRelation & { url: string } {
+  return (
+    relation !== null &&
+    relation !== undefined &&
+    typeof relation.rel === 'string' &&
+    AFFECTED_BY_LINK_RELS.has(relation.rel) &&
+    typeof relation.url === 'string'
+  );
 }
 
 function parsePositiveId(value: string): number | null {
@@ -58,7 +77,7 @@ function parsePullRequestArtifactReference(
   url: string,
   linkedWorkItemId: number,
   requestedAncestorId: number,
-  linkSource: 'requested' | 'child',
+  linkSource: PullRequestArtifactReference['linkSource'],
 ): PullRequestArtifactReference | null {
   const prefix = 'vstfs:///Git/PullRequestId/';
   if (!url.startsWith(prefix)) {
@@ -93,6 +112,36 @@ function collectChildIds(rawWorkItem: AzureWorkItem): number[] {
       const childId = parseChildWorkItemId(relation.url);
       return childId === null ? [] : [childId];
     });
+}
+
+function collectAffectedByIds(rawWorkItem: AzureWorkItem): number[] {
+  return (rawWorkItem.relations ?? [])
+    .filter(isAffectedByRelation)
+    .flatMap((relation) => {
+      const relatedId = parseChildWorkItemId(relation.url);
+      return relatedId === null ? [] : [relatedId];
+    });
+}
+
+/** Unique Affected By / Affects / Dependency targets → requesting work item IDs. */
+function collectAffectedByRequesterMap(
+  requestedWorkItems: readonly AzureWorkItem[],
+): Map<number, Set<number>> {
+  const affectedByToRequested = new Map<number, Set<number>>();
+
+  for (const workItem of requestedWorkItems) {
+    if (typeof workItem.id !== 'number') {
+      continue;
+    }
+
+    for (const affectedById of collectAffectedByIds(workItem)) {
+      const requesters = affectedByToRequested.get(affectedById) ?? new Set<number>();
+      requesters.add(workItem.id);
+      affectedByToRequested.set(affectedById, requesters);
+    }
+  }
+
+  return affectedByToRequested;
 }
 
 function collectChildGraph(workItems: readonly AzureWorkItem[]): Map<number, Set<number>> {
@@ -194,7 +243,7 @@ function collectDescendantAncestorMap(
 function collectArtifactReferences(
   rawWorkItem: AzureWorkItem,
   requestedAncestorId: number,
-  linkSource: 'requested' | 'child',
+  linkSource: PullRequestArtifactReference['linkSource'],
 ): PullRequestArtifactReference[] {
   if (typeof rawWorkItem.id !== 'number') {
     return [];
@@ -225,7 +274,12 @@ function accumulateCandidateReferences(references: readonly PullRequestArtifactR
         reference,
         relatedWorkItemIds: new Set<number>([reference.linkedWorkItemId]),
         requestedWorkItemIds: new Set<number>([reference.requestedAncestorId]),
-        childWorkItemIds: reference.linkSource === 'child' ? new Set<number>([reference.linkedWorkItemId]) : new Set<number>(),
+        childWorkItemIds:
+          reference.linkSource === 'child' ? new Set<number>([reference.linkedWorkItemId]) : new Set<number>(),
+        affectedByWorkItemIds:
+          reference.linkSource === 'affectedBy'
+            ? new Set<number>([reference.linkedWorkItemId])
+            : new Set<number>(),
       });
       continue;
     }
@@ -234,6 +288,9 @@ function accumulateCandidateReferences(references: readonly PullRequestArtifactR
     existing.requestedWorkItemIds.add(reference.requestedAncestorId);
     if (reference.linkSource === 'child') {
       existing.childWorkItemIds.add(reference.linkedWorkItemId);
+    }
+    if (reference.linkSource === 'affectedBy') {
+      existing.affectedByWorkItemIds.add(reference.linkedWorkItemId);
     }
   }
 
@@ -295,6 +352,7 @@ export function mapGitPullRequestToCandidate(
     readonly relatedWorkItemIds?: readonly number[];
     readonly requestedWorkItemIds?: readonly number[];
     readonly childWorkItemIds?: readonly number[];
+    readonly affectedByWorkItemIds?: readonly number[];
   },
 ): PullRequestCandidate {
   const rawRepositoryName = pullRequest.repository?.name;
@@ -331,6 +389,7 @@ export function mapGitPullRequestToCandidate(
     relatedWorkItemIds: [...(links.relatedWorkItemIds ?? [])],
     requestedWorkItemIds: [...(links.requestedWorkItemIds ?? [])],
     childWorkItemIds: [...(links.childWorkItemIds ?? [])],
+    affectedByWorkItemIds: [...(links.affectedByWorkItemIds ?? [])],
   };
 }
 
@@ -381,6 +440,7 @@ async function hydrateCandidates(
         relatedWorkItemIds: [...candidate.relatedWorkItemIds].sort((left, right) => left - right),
         requestedWorkItemIds: [...candidate.requestedWorkItemIds].sort((left, right) => left - right),
         childWorkItemIds: [...candidate.childWorkItemIds].sort((left, right) => left - right),
+        affectedByWorkItemIds: [...candidate.affectedByWorkItemIds].sort((left, right) => left - right),
       });
     }),
   );
@@ -545,6 +605,79 @@ function hasRefinementInputs(request: WorkItemPullRequestLookupRequest): boolean
   );
 }
 
+/**
+ * Map each Affected By work item (and optional descendants) to the original
+ * requested work item IDs that linked to the Affected By root.
+ */
+function collectAffectedByRequesterByWorkItemId(
+  affectedByToRequested: Map<number, Set<number>>,
+  affectedByRoots: readonly AzureWorkItem[],
+  affectedByDescendants: ReadonlyMap<number, AzureWorkItem>,
+): Map<number, Set<number>> {
+  const requesterByWorkItemId = new Map<number, Set<number>>();
+
+  for (const [affectedById, requestedIds] of affectedByToRequested) {
+    requesterByWorkItemId.set(affectedById, new Set(requestedIds));
+  }
+
+  const descendantToAffectedRoots = collectDescendantAncestorMap(affectedByRoots, affectedByDescendants);
+  for (const [descendantId, affectedRootIds] of descendantToAffectedRoots) {
+    const requesters = requesterByWorkItemId.get(descendantId) ?? new Set<number>();
+    for (const rootId of affectedRootIds) {
+      for (const requestedId of affectedByToRequested.get(rootId) ?? []) {
+        requesters.add(requestedId);
+      }
+    }
+    requesterByWorkItemId.set(descendantId, requesters);
+  }
+
+  return requesterByWorkItemId;
+}
+
+async function collectAffectedByWorkItems(
+  client: AzureDevOpsClient,
+  requestedLookup: Awaited<ReturnType<typeof resolveRawWorkItemsByIds>>,
+  requestedDescendants: ReadonlyMap<number, AzureWorkItem>,
+  includeChildLinks: boolean,
+): Promise<{
+  readonly affectedByRoots: readonly AzureWorkItem[];
+  readonly affectedByDescendants: ReadonlyMap<number, AzureWorkItem>;
+  readonly affectedByToRequested: Map<number, Set<number>>;
+}> {
+  const requestedWorkItems = [...requestedLookup.workItemsById.values()];
+  const affectedByToRequested = collectAffectedByRequesterMap(requestedWorkItems);
+  if (affectedByToRequested.size === 0) {
+    return {
+      affectedByRoots: [],
+      affectedByDescendants: new Map(),
+      affectedByToRequested,
+    };
+  }
+
+  const knownById = new Map<number, AzureWorkItem>([
+    ...requestedLookup.workItemsById,
+    ...requestedDescendants,
+  ]);
+  const idsToFetch = [...affectedByToRequested.keys()].filter((id) => !knownById.has(id));
+  const fetchedById =
+    idsToFetch.length > 0 ? await getRawWorkItemsWithRelations(client, idsToFetch) : new Map<number, AzureWorkItem>();
+
+  const affectedByRoots: AzureWorkItem[] = [];
+  for (const affectedById of affectedByToRequested.keys()) {
+    const workItem = knownById.get(affectedById) ?? fetchedById.get(affectedById);
+    if (workItem !== undefined) {
+      affectedByRoots.push(workItem);
+    }
+  }
+
+  const affectedByDescendants =
+    includeChildLinks === false
+      ? new Map<number, AzureWorkItem>()
+      : await collectDescendantWorkItems(client, affectedByRoots);
+
+  return { affectedByRoots, affectedByDescendants, affectedByToRequested };
+}
+
 async function collectLinkedPullRequestAccumulators(
   client: AzureDevOpsClient,
   request: WorkItemPullRequestLookupRequest,
@@ -554,10 +687,10 @@ async function collectLinkedPullRequestAccumulators(
 }> {
   const requestedLookup = await resolveRawWorkItemsByIds(client, request.ids);
   const requestedWorkItems = [...requestedLookup.workItemsById.values()];
-  const descendantWorkItemsById =
-    request.includeChildLinks === false
-      ? new Map<number, AzureWorkItem>()
-      : await collectDescendantWorkItems(client, requestedWorkItems);
+  const includeChildLinks = request.includeChildLinks !== false;
+  const descendantWorkItemsById = includeChildLinks
+    ? await collectDescendantWorkItems(client, requestedWorkItems)
+    : new Map<number, AzureWorkItem>();
   const descendantAncestorMap = collectDescendantAncestorMap(requestedWorkItems, descendantWorkItemsById);
 
   const requestedReferences = requestedWorkItems.flatMap((workItem) =>
@@ -572,20 +705,55 @@ async function collectLinkedPullRequestAccumulators(
     return [...ancestors].flatMap((ancestorId) => collectArtifactReferences(childWorkItem, ancestorId, 'child'));
   });
 
+  let affectedByReferences: PullRequestArtifactReference[] = [];
+  if (request.includeAffectedByLinks === true) {
+    const { affectedByRoots, affectedByDescendants, affectedByToRequested } = await collectAffectedByWorkItems(
+      client,
+      requestedLookup,
+      descendantWorkItemsById,
+      includeChildLinks,
+    );
+    const requesterByWorkItemId = collectAffectedByRequesterByWorkItemId(
+      affectedByToRequested,
+      affectedByRoots,
+      affectedByDescendants,
+    );
+    const affectedByWorkItemsById = new Map<number, AzureWorkItem>([
+      ...affectedByRoots.map((workItem) => [workItem.id!, workItem] as const),
+      ...affectedByDescendants,
+    ]);
+
+    affectedByReferences = [...affectedByWorkItemsById.values()].flatMap((workItem) => {
+      const requesters = requesterByWorkItemId.get(workItem.id!);
+      if (requesters === undefined || requesters.size === 0) {
+        return [];
+      }
+
+      return [...requesters].flatMap((requestedId) =>
+        collectArtifactReferences(workItem, requestedId, 'affectedBy'),
+      );
+    });
+  }
+
   return {
     requestedLookup,
-    candidateAccumulators: accumulateCandidateReferences([...requestedReferences, ...childReferences]),
+    candidateAccumulators: accumulateCandidateReferences([
+      ...requestedReferences,
+      ...childReferences,
+      ...affectedByReferences,
+    ]),
   };
 }
 
 /** Unique linked PR count (including child Task/Issue links) without hydrating PR details. */
 export async function countWorkItemLinkedPullRequests(
   client: AzureDevOpsClient,
-  request: Pick<WorkItemPullRequestLookupRequest, 'ids' | 'includeChildLinks'>,
+  request: Pick<WorkItemPullRequestLookupRequest, 'ids' | 'includeChildLinks' | 'includeAffectedByLinks'>,
 ): Promise<number> {
   const { candidateAccumulators } = await collectLinkedPullRequestAccumulators(client, {
     ids: request.ids,
     includeChildLinks: request.includeChildLinks,
+    includeAffectedByLinks: request.includeAffectedByLinks,
     confirmUnfiltered: true,
   });
   return candidateAccumulators.length;

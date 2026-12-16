@@ -51,11 +51,45 @@ describe('db_get_catalog', () => {
         arguments: { includeRelationships: true },
       });
       const content = result.content as Array<{ type: 'text'; text: string }>;
-      const parsed = JSON.parse(content[0]!.text) as { objects: Array<{ name: string }>; relationships: unknown[] };
+      const parsed = JSON.parse(content[0]!.text) as {
+        objects: Array<{ name: string }>;
+        relationships: unknown[];
+        truncated: boolean;
+      };
 
       expect(result.isError).toBeFalsy();
       expect(parsed.objects.map((object) => object.name)).toEqual(['posts', 'users']);
       expect(parsed.relationships).toHaveLength(1);
+      expect(parsed.truncated).toBe(false);
+    } finally {
+      await session.close();
+    }
+  });
+
+  it('applies nameContains and an explicit limit', async () => {
+    const db = createSqliteTestDatabase(`
+      CREATE TABLE employee (id INTEGER PRIMARY KEY);
+      CREATE TABLE employer (id INTEGER PRIMARY KEY);
+      CREATE TABLE leave_request (id INTEGER PRIMARY KEY);
+    `);
+    databases.push(db);
+
+    const session = await connectClientAndServer(db.config);
+
+    try {
+      const result = await session.client.callTool({
+        name: 'db_get_catalog',
+        arguments: { nameContains: 'emp', limit: 1 },
+      });
+      const content = result.content as Array<{ type: 'text'; text: string }>;
+      const parsed = JSON.parse(content[0]!.text) as {
+        objects: Array<{ name: string }>;
+        truncated: boolean;
+      };
+
+      expect(result.isError).toBeFalsy();
+      expect(parsed.objects).toHaveLength(1);
+      expect(parsed.truncated).toBe(true);
     } finally {
       await session.close();
     }

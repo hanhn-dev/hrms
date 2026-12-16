@@ -7,17 +7,21 @@ import type { AzureDevOpsClient } from '../client.js';
 import type { AzureDevOpsConfig, ListWorkItemsFilter } from '../types.js';
 import { CREATE_WORK_ITEM_DEFAULTS } from '../types.js';
 import {
+  buildClosedOnQaWorkItemsWiql,
   buildSearchWorkItemsWiql,
+  CLOSED_ON_QA_STATUS,
   createWorkItem,
   getWorkItem,
   getWorkItemHierarchyContext,
   getWorkItemScheduleDates,
   getWorkItemsByIds,
+  listClosedOnQaWorkItemIds,
   listWorkItems,
   parseWorkItemIdsInput,
   queryWorkItems,
   searchWorkItems,
   textToWorkItemHtml,
+  WORK_ITEM_TDG_STATUS_FIELD,
 } from '../work-items.js';
 
 const mockConfig: AzureDevOpsConfig = {
@@ -926,6 +930,49 @@ describe('buildSearchWorkItemsWiql', () => {
       "([System.IterationPath] UNDER 'TDG HRMS\\Ganges\\Sprint 1' OR [System.IterationPath] UNDER 'TDG HRMS\\Ganges\\Sprint 2')",
     );
     expect(wiql).not.toContain("UNDER 'TDG HRMS\\Ganges\\Sprint Ignored'");
+  });
+});
+
+describe('buildClosedOnQaWorkItemsWiql', () => {
+  it('filters Done PBI/Issue by TDG Status Closed on QA under the iteration', () => {
+    const wiql = buildClosedOnQaWorkItemsWiql(
+      'TDG HRMS',
+      'TDG HRMS\\Team Sprinter\\PSI-16\\Sprint 63 (18- Nov - 1-Dec)',
+    );
+
+    expect(wiql).toContain("[System.TeamProject] = 'TDG HRMS'");
+    expect(wiql).toContain(
+      "[System.IterationPath] UNDER 'TDG HRMS\\Team Sprinter\\PSI-16\\Sprint 63 (18- Nov - 1-Dec)'",
+    );
+    expect(wiql).toContain("[System.State] = 'Done'");
+    expect(wiql).toContain(
+      "([System.WorkItemType] = 'Product Backlog Item' OR [System.WorkItemType] = 'Issue')",
+    );
+    expect(wiql).toContain(`[${WORK_ITEM_TDG_STATUS_FIELD}] = '${CLOSED_ON_QA_STATUS}'`);
+  });
+});
+
+describe('listClosedOnQaWorkItemIds', () => {
+  it('returns empty ids for a blank iteration path without querying', async () => {
+    mockWitApi.queryByWiql.mockClear();
+    const result = await listClosedOnQaWorkItemIds(mockClient, '   ');
+    expect(result).toEqual({ ids: [], truncated: false });
+    expect(mockWitApi.queryByWiql).not.toHaveBeenCalled();
+  });
+
+  it('queries WIQL and returns ids with truncated when at the cap', async () => {
+    const workItems = Array.from({ length: 200 }, (_, index) => ({ id: index + 1 }));
+    mockWitApi.queryByWiql.mockResolvedValueOnce({ workItems });
+
+    const result = await listClosedOnQaWorkItemIds(
+      mockClient,
+      'TDG HRMS\\Team Sprinter\\Sprint 1',
+    );
+
+    expect(result.ids).toHaveLength(200);
+    expect(result.truncated).toBe(true);
+    const calledWiql: string = (mockWitApi.queryByWiql.mock.calls[0]?.[0] as { query: string }).query;
+    expect(calledWiql).toContain(`[${WORK_ITEM_TDG_STATUS_FIELD}] = '${CLOSED_ON_QA_STATUS}'`);
   });
 });
 

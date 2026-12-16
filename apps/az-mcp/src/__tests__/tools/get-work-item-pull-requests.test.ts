@@ -46,6 +46,7 @@ const mockLookupResponse: PullRequestLookupResponse = {
 			relatedWorkItemIds: [101, 202],
 			requestedWorkItemIds: [101],
 			childWorkItemIds: [202],
+			affectedByWorkItemIds: [],
 		},
 	],
 };

@@ -7,20 +7,27 @@ import {
   type FillControlledDateRequest,
   type FillReportUpdatedMessage,
   type FillRequest,
+  type RunTestCaseRequest,
   type StartPickFillRequest,
+  type TestCaseProgressMessage,
 } from "@/shared/messaging";
 import {
   loadCustomHosts,
   loadFabPosition,
   loadLastFillReport,
   loadLastScan,
+  loadLastTestReport,
   loadSettings,
+  loadTestCases,
   saveCustomHosts,
   saveFabPosition,
   saveLastFillReport,
   saveLastScan,
+  saveLastTestReport,
   saveSettings,
+  saveTestCases,
 } from "@/shared/storage";
+import { parseTestCase, parseTestCases } from "@/features/step-runner/schema";
 import {
   MENU_IDS,
   createContextMenus,
@@ -80,11 +87,26 @@ async function enrichFillProfile(
 ): Promise<AutofillRequest> {
   if (
     request.type !== MESSAGE.FILL &&
-    request.type !== MESSAGE.START_PICK_FILL
+    request.type !== MESSAGE.START_PICK_FILL &&
+    request.type !== MESSAGE.RUN_TEST_CASE
   ) {
     return request;
   }
   const settings = await loadSettings();
+  if (request.type === MESSAGE.RUN_TEST_CASE) {
+    const withProfile = request as RunTestCaseRequest;
+    return {
+      ...withProfile,
+      personaId: withProfile.personaId ?? settings.activePersonaId,
+      scenarioId: withProfile.scenarioId ?? settings.activeScenarioId,
+      typingDelayMs: withProfile.typingDelayMs ?? settings.typingDelayMs,
+      startWithInvalid:
+        withProfile.startWithInvalid ?? settings.startWithInvalid,
+      overwriteExistingValues:
+        withProfile.overwriteExistingValues ??
+        settings.overwriteExistingValues,
+    };
+  }
   const withProfile = request as FillRequest | StartPickFillRequest;
   return {
     ...withProfile,
@@ -193,6 +215,23 @@ function pickBestResponse(
   responses: AutofillResponse[],
   messageType: string,
 ): AutofillResponse {
+  const withReports = responses.filter(
+    (r) =>
+      r.ok &&
+      "report" in r &&
+      r.report &&
+      Array.isArray(r.report.results) &&
+      ("started" in r ? r.started !== false : true),
+  );
+  if (withReports.length > 0) {
+    return withReports.reduce((best, cur) =>
+      (cur as { report: { results: unknown[] } }).report.results.length >
+      (best as { report: { results: unknown[] } }).report.results.length
+        ? cur
+        : best,
+    );
+  }
+
   const withFills = responses.filter(
     (r) => r.ok && "filledCount" in r && typeof r.filledCount === "number",
   );
@@ -497,7 +536,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const request = message as
     | AutofillRequest
     | FieldsUpdatedMessage
-    | FillReportUpdatedMessage;
+    | FillReportUpdatedMessage
+    | TestCaseProgressMessage;
 
   if (request.type === MESSAGE.FIELDS_UPDATED) {
     void saveLastScan(
@@ -511,6 +551,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (request.type === MESSAGE.FILL_REPORT_UPDATED) {
     void saveLastFillReport(request.report).then(() =>
       sendResponse({ ok: true }),
+    );
+    return true;
+  }
+
+  if (request.type === MESSAGE.TEST_CASE_PROGRESS) {
+    // Acknowledge; popup listens on chrome.runtime.onMessage directly.
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (request.type === MESSAGE.GET_TEST_CASES) {
+    void loadTestCases().then((cases) => sendResponse({ ok: true, cases }));
+    return true;
+  }
+
+  if (request.type === MESSAGE.SET_TEST_CASES) {
+    void (async () => {
+      const cases = parseTestCases(request.cases);
+      const saved = await saveTestCases(cases);
+      sendResponse({ ok: true, cases: saved });
+    })();
+    return true;
+  }
+
+  if (request.type === MESSAGE.GET_LAST_TEST_REPORT) {
+    void loadLastTestReport().then((report) =>
+      sendResponse({ ok: true, report }),
     );
     return true;
   }
@@ -707,6 +774,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     request.type === MESSAGE.START_PICK_AUTO_TYPE ||
     request.type === MESSAGE.CANCEL_PICK_SCAN ||
     request.type === MESSAGE.CANCEL_AUTO_TYPE ||
+    request.type === MESSAGE.CANCEL_TEST_CASE ||
+    request.type === MESSAGE.RUN_TEST_CASE ||
     request.type === MESSAGE.TOGGLE_FLOAT_MENU ||
     request.type === MESSAGE.CLOSE_FLOAT_MENU
   ) {
@@ -715,6 +784,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (tabId == null) {
         sendResponse({ ok: false, error: "No active tab" });
         return;
+      }
+
+      if (request.type === MESSAGE.RUN_TEST_CASE) {
+        const parsed = parseTestCase(request.testCase);
+        if (!parsed) {
+          sendResponse({ ok: false, error: "Invalid test case" });
+          return;
+        }
       }
 
       const response = await sendToTab(tabId, request);
@@ -742,6 +819,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           at: Date.now(),
           url: (await getTabUrl(tabId)) ?? undefined,
         });
+      }
+      if (response.ok && "report" in response && response.report) {
+        await saveLastTestReport(response.report);
       }
       sendResponse(response);
     })();

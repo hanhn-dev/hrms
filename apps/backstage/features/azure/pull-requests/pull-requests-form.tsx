@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { SearchOutlined } from "@ant-design/icons";
-import { Button, DatePicker, Input, Radio, Select, Tabs } from "antd";
+import { CloseOutlined, HistoryOutlined, SearchOutlined } from "@ant-design/icons";
+import { App, Button, DatePicker, Input, Radio, Select, Tabs, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import {
@@ -17,15 +17,26 @@ import {
 import { TeamMemberSelect } from "@/features/azure/people";
 import { searchAzurePeople } from "@/features/azure/people/queries";
 import {
+  loadClosedOnQaWorkItemIds,
   loadPullRequestAreas,
   type PullRequestSearchOptions,
 } from "@/features/azure/pull-requests/queries";
+import {
+  forgetRecentPullRequestSearch,
+  formatRecentPullRequestSearchLabel,
+  getRecentPullRequestSearchSnapshot,
+  subscribeRecentPullRequestSearches,
+  type RecentPullRequestSearch,
+} from "@/features/azure/pull-requests/recent-pull-request-searches";
 import { canSearchPullRequests } from "@/features/azure/pull-requests/search-criteria";
 import {
   joinWorkItemIdTags,
+  mergeWorkItemIdTags,
   splitWorkItemIdTags,
 } from "@/features/azure/pull-requests/work-item-id-tags";
 import { SearchSelect, Text } from "@/shared/ui";
+
+const EMPTY_RECENT_SEARCHES: readonly RecentPullRequestSearch[] = [];
 
 function Field({
   label,
@@ -46,6 +57,11 @@ function optionLabel(name: string, path: string, nameCounts: ReadonlyMap<string,
   return (nameCounts.get(name) ?? 0) > 1 ? `${name} (${path})` : name;
 }
 
+/** Always include path so team names (e.g. Sprinter) stay visible and searchable. */
+function sprintOptionLabel(name: string, path: string): string {
+  return `${name} (${path})`;
+}
+
 export function PullRequestsForm({
   loading,
   options,
@@ -57,11 +73,36 @@ export function PullRequestsForm({
   onSubmit: (criteria: PullRequestSearchCriteria) => void;
   onClear: () => void;
 }): React.JSX.Element {
+  const { message } = App.useApp();
   const [criteria, setCriteria] = useState<PullRequestSearchCriteria>(emptyPullRequestSearchCriteria());
   const [modules, setModules] = useState(options.modules);
   const [areasLoading, setAreasLoading] = useState(false);
   const [areasLoaded, setAreasLoaded] = useState(options.modules.length > 0);
+  const [closedOnQaSprint, setClosedOnQaSprint] = useState<string | null>(null);
+  const [closedOnQaLoading, setClosedOnQaLoading] = useState(false);
+  const [workItemIdsOpen, setWorkItemIdsOpen] = useState(false);
+  const recentSearches = useSyncExternalStore(
+    subscribeRecentPullRequestSearches,
+    getRecentPullRequestSearchSnapshot,
+    () => EMPTY_RECENT_SEARCHES,
+  );
+  const recentSearchesWithIds = recentSearches.filter(
+    (entry) => splitWorkItemIdTags(entry.criteria.workItemIds).length > 0,
+  );
   const ready = canSearchPullRequests(criteria);
+
+  function restoreRecent(entry: RecentPullRequestSearch): void {
+    setCriteria(entry.criteria);
+    setClosedOnQaSprint(null);
+    setWorkItemIdsOpen(false);
+    onSubmit(entry.criteria);
+  }
+
+  function dismissRecent(entry: RecentPullRequestSearch, event: React.MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    forgetRecentPullRequestSearch(entry.id);
+  }
 
   const nameCounts = new Map<string, number>();
   for (const area of modules) {
@@ -72,11 +113,10 @@ export function PullRequestsForm({
       label: optionLabel(area.name, area.path, nameCounts),
     }));
 
-  const counts = new Map<string, number>();
-  for (const iteration of options.iterations) {
-      counts.set(iteration.name, (counts.get(iteration.name) ?? 0) + 1);
-    }
-  const iterationNameCounts = counts;
+  const closedOnQaSprintOptions = options.iterations.map((iteration) => ({
+    value: iteration.path,
+    label: sprintOptionLabel(iteration.name, iteration.path),
+  }));
 
   function patch(partial: Partial<PullRequestSearchCriteria>): void {
     setCriteria((current) => ({ ...current, ...partial }));
@@ -84,6 +124,7 @@ export function PullRequestsForm({
 
   function clear(): void {
     setCriteria(emptyPullRequestSearchCriteria());
+    setClosedOnQaSprint(null);
     onClear();
   }
 
@@ -102,26 +143,122 @@ export function PullRequestsForm({
     }
   }
 
+  async function loadIdsFromSprint(iterationPath: string | null): Promise<void> {
+    setClosedOnQaSprint(iterationPath);
+    if (iterationPath == null || iterationPath.trim().length === 0) {
+      return;
+    }
+
+    setClosedOnQaLoading(true);
+    try {
+      const result = await loadClosedOnQaWorkItemIds(iterationPath);
+      if (result.ids.length === 0) {
+        message.info("No Closed on QA PBIs or Issues in that sprint.");
+        return;
+      }
+      setCriteria((current) => ({
+        ...current,
+        workItemIds: mergeWorkItemIdTags(current.workItemIds, result.ids),
+      }));
+      message.success(
+        result.truncated
+          ? `Added ${result.ids.length} work item IDs (result capped; refine the sprint if needed).`
+          : `Added ${result.ids.length} work item ID${result.ids.length === 1 ? "" : "s"}.`,
+      );
+    } catch {
+      message.error("Could not load Closed on QA work items for that sprint.");
+    } finally {
+      setClosedOnQaLoading(false);
+    }
+  }
+
   const rangeValue: [Dayjs | null, Dayjs | null] | null =
     criteria.dateFrom === null && criteria.dateTo === null
       ? null
       : [criteria.dateFrom ? dayjs(criteria.dateFrom) : null, criteria.dateTo ? dayjs(criteria.dateTo) : null];
 
   const workItemIdTags = (
-    <Field label="Work item IDs">
-      <Select
-        allowClear
-        className="w-full"
-        mode="tags"
-        notFoundContent={null}
-        open={false}
-        placeholder="12345, 45678, 8910"
-        suffix={null}
-        tokenSeparators={[","]}
-        value={splitWorkItemIdTags(criteria.workItemIds)}
-        onChange={(tags: string[]) => patch({ workItemIds: joinWorkItemIdTags(tags) })}
-      />
-    </Field>
+    <div className="grid gap-3">
+      <Field label="Work item IDs">
+        <Select
+          allowClear
+          className="w-full"
+          mode="tags"
+          notFoundContent={null}
+          open={recentSearchesWithIds.length > 0 ? workItemIdsOpen : false}
+          placeholder="12345, 45678, 8910"
+          popupRender={(menu) => (
+            <div>
+              {recentSearchesWithIds.length > 0 ? (
+                <div className="border-b border-slate-200 py-1 dark:border-slate-700">
+                  <div className="flex items-center gap-1 px-3 py-1 text-xs text-slate-500 dark:text-slate-400">
+                    <HistoryOutlined />
+                    <span>Recent searches</span>
+                  </div>
+                  <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
+                    {recentSearchesWithIds.map((entry) => {
+                      const label = formatRecentPullRequestSearchLabel(entry.criteria);
+                      return (
+                        <li key={entry.id}>
+                          <div className="flex items-center gap-1 px-1">
+                            <button
+                              className="min-w-0 flex-1 truncate rounded px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              disabled={loading}
+                              title={label}
+                              type="button"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => restoreRecent(entry)}
+                            >
+                              {label}
+                            </button>
+                            <Tooltip title="Remove from recent">
+                              <Button
+                                aria-label="Remove from recent"
+                                disabled={loading}
+                                icon={<CloseOutlined />}
+                                size="small"
+                                type="text"
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={(event) => dismissRecent(entry, event)}
+                              />
+                            </Tooltip>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+              {menu}
+            </div>
+          )}
+          suffix={null}
+          tokenSeparators={[","]}
+          value={splitWorkItemIdTags(criteria.workItemIds)}
+          onChange={(tags: string[]) => patch({ workItemIds: joinWorkItemIdTags(tags) })}
+          onOpenChange={(open) => {
+            if (recentSearchesWithIds.length === 0) {
+              setWorkItemIdsOpen(false);
+              return;
+            }
+            setWorkItemIdsOpen(open);
+          }}
+        />
+      </Field>
+      <Field label="Load IDs from sprint">
+        <SearchSelect
+          allowClear
+          className="w-full"
+          loading={closedOnQaLoading}
+          options={closedOnQaSprintOptions}
+          placeholder="Done + Closed on QA PBIs and Issues"
+          value={closedOnQaSprint}
+          onChange={(value) => {
+            void loadIdsFromSprint(value ?? null);
+          }}
+        />
+      </Field>
+    </div>
   );
 
   const workItemFields = (
@@ -173,7 +310,7 @@ export function PullRequestsForm({
           mode="multiple"
           options={options.iterations.map((iteration) => ({
             value: iteration.path,
-            label: optionLabel(iteration.name, iteration.path, iterationNameCounts),
+            label: sprintOptionLabel(iteration.name, iteration.path),
           }))}
           placeholder="One or more sprints"
           value={[...criteria.iterationPaths]}

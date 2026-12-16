@@ -8,6 +8,10 @@ import {
   type FillReport,
   type ScannedField,
   type NetworkCaptureResponse,
+  type StepResult,
+  type TestCase,
+  type TestCaseProgressMessage,
+  type TestCaseReport,
 } from "@/shared/messaging";
 import {
   bindPageShortcuts,
@@ -23,6 +27,7 @@ import {
   NetworkTimingPanel,
   type NetworkTimingRow,
 } from "@/features/network-timing";
+import { TestCasesPanel } from "@/features/step-runner";
 import { formatFillOutcome } from "@/shared/page-toast";
 
 async function sendMessage<T>(payload: unknown): Promise<T> {
@@ -46,6 +51,15 @@ export function PopupPanel() {
   const [filling, setFilling] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testCases, setTestCases] = useState<TestCase[]>([]);
+  const [selectedTestCaseId, setSelectedTestCaseId] = useState<string | null>(
+    null,
+  );
+  const [testRunning, setTestRunning] = useState(false);
+  const [testLiveResults, setTestLiveResults] = useState<StepResult[]>([]);
+  const [lastTestReport, setLastTestReport] = useState<TestCaseReport | null>(
+    null,
+  );
 
   const refreshFromStorage = useCallback(async () => {
     try {
@@ -82,6 +96,26 @@ export function PopupPanel() {
       if (hostsResult.ok) {
         setCustomHosts(hostsResult.hosts ?? []);
       }
+      const casesResult = await sendMessage<{
+        ok: true;
+        cases: TestCase[];
+      }>({ type: MESSAGE.GET_TEST_CASES });
+      if (casesResult.ok) {
+        setTestCases(casesResult.cases ?? []);
+        setSelectedTestCaseId((current) => {
+          if (current && casesResult.cases.some((c) => c.id === current)) {
+            return current;
+          }
+          return casesResult.cases[0]?.id ?? null;
+        });
+      }
+      const testReportResult = await sendMessage<{
+        ok: true;
+        report: TestCaseReport | null;
+      }>({ type: MESSAGE.GET_LAST_TEST_REPORT });
+      if (testReportResult.ok) {
+        setLastTestReport(testReportResult.report);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -90,6 +124,30 @@ export function PopupPanel() {
   useEffect(() => {
     void refreshFromStorage();
   }, [refreshFromStorage]);
+
+  useEffect(() => {
+    const onMessage = (message: TestCaseProgressMessage) => {
+      if (message?.type !== MESSAGE.TEST_CASE_PROGRESS) {
+        return;
+      }
+      setTestLiveResults((prev) => {
+        const next = [...prev];
+        const existing = next.findIndex(
+          (entry) => entry.stepId === message.result.stepId,
+        );
+        if (existing >= 0) {
+          next[existing] = message.result;
+        } else {
+          next.push(message.result);
+        }
+        return next;
+      });
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => {
+      chrome.runtime.onMessage.removeListener(onMessage);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -179,6 +237,71 @@ export function PopupPanel() {
     };
     setFillReport(report);
     message.success(formatFillOutcome(report));
+  };
+
+  const handleTestCasesChange = async (cases: TestCase[]) => {
+    setTestCases(cases);
+    setError(null);
+    try {
+      const result = await sendMessage<{
+        ok: true;
+        cases: TestCase[];
+      }>({ type: MESSAGE.SET_TEST_CASES, cases });
+      if (result.ok) {
+        setTestCases(result.cases);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleRunTestCase = async (testCase: TestCase) => {
+    setTestRunning(true);
+    setTestLiveResults([]);
+    setError(null);
+    try {
+      const response = await sendMessage<AutofillResponse>({
+        type: MESSAGE.RUN_TEST_CASE,
+        testCase,
+        personaId: settings.activePersonaId,
+        scenarioId: settings.activeScenarioId,
+        typingDelayMs: settings.typingDelayMs,
+        startWithInvalid: settings.startWithInvalid,
+        overwriteExistingValues: settings.overwriteExistingValues,
+        rootSelector,
+        useMarkedRoot: true,
+      });
+      if (!response.ok) {
+        setError(response.error);
+        return;
+      }
+      if ("report" in response && response.report) {
+        setLastTestReport(response.report);
+        setTestLiveResults(response.report.results);
+        if (response.report.cancelled) {
+          message.info(`Cancelled: ${response.report.name}`);
+        } else if (response.report.passed) {
+          message.success(`Passed: ${response.report.name}`);
+        } else {
+          const failed = response.report.results.find(
+            (entry) => entry.status === "failed",
+          );
+          message.error(failed?.message ?? `Failed: ${response.report.name}`);
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setTestRunning(false);
+    }
+  };
+
+  const handleStopTestCase = async () => {
+    try {
+      await sendMessage<AutofillResponse>({ type: MESSAGE.CANCEL_TEST_CASE });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   const handleScanPage = async () => {
@@ -524,6 +647,23 @@ export function PopupPanel() {
         onStart={() => void handleStartNetworkCapture()}
         onStop={() => void handleStopNetworkCapture()}
         onShowAllTypesChange={setShowAllNetworkTypes}
+      />
+
+      <Divider className="autofill:!my-3" />
+
+      <Typography.Text strong className="autofill:mb-2 autofill:block">
+        Test cases
+      </Typography.Text>
+      <TestCasesPanel
+        cases={testCases}
+        running={testRunning}
+        selectedId={selectedTestCaseId}
+        lastReport={lastTestReport}
+        liveResults={testLiveResults}
+        onSelect={setSelectedTestCaseId}
+        onChangeCases={(cases) => void handleTestCasesChange(cases)}
+        onRun={(testCase) => void handleRunTestCase(testCase)}
+        onStop={() => void handleStopTestCase()}
       />
 
       <Divider className="autofill:!my-3" />

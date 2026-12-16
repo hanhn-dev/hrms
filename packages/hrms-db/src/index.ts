@@ -594,10 +594,26 @@ export {
   runDiagnostics,
   selectDiagnosticPacks,
   type DiagnosticPack,
+  type DiagnosticFeatureId,
   type DiagnosticRunResult,
   type Finding,
   type FindingSeverity,
 } from "./diagnostics";
+
+export {
+  applyReproPackages,
+  buildReproPackages,
+  isReproFeatureId,
+  listReproPacks,
+  parseGraylogPaste,
+  previewReproPackages,
+  selectReproPacks,
+  type ParsedGraylogPaste,
+  type ReproFeatureId,
+  type ReproPackage,
+  type ReproPreviewOp,
+  type ReproPreviewResult,
+} from "./repro";
 
 export {
   BUILTIN_WORKFLOW_ROLES,

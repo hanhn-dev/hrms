@@ -11,6 +11,11 @@ node_modules
 .env.development.local
 .env.test.local
 .env.production.local
+.env.dev
+.env.qa
+.env.staging
+.env.replica
+
 
 # Testing
 coverage
@@ -56,6 +61,9 @@ apps/backstage/content/azure/_progress-teams/
 
 # Backstage Git screen branch defaults (history default, compare left/right)
 apps/backstage/content/azure/_git-branch-defaults/
+
+# Error Trace catalog is regenerated locally (npm run index:error-catalog --workspace=apps/backstage)
+apps/backstage/content/error-trace/error-catalog.json
 
 # Backstage local SQLite stores (operator-console-only state, e.g. pull request "done" marks)
 apps/backstage/.data/

@@ -82,9 +82,25 @@ export function relatedConsoleScreens(input: {
       add("Employees", `${base}/employees`);
     }
   }
+  add("Ops Desk", opsDeskRelatedHref(input.employerId, employee));
+  add("Error Trace", `${base}/error-trace`);
   add("Logs", `${base}/logs`);
   add("Inspector", `${base}/inspector`);
   return links;
+}
+
+export function opsDeskRelatedHref(
+  employerId: number,
+  employee?: string | null,
+): string {
+  const params = new URLSearchParams();
+  if (employee?.trim()) {
+    params.set("employee", employee.trim());
+  }
+  const search = params.toString();
+  return search
+    ? `/employers/${employerId}/ops-desk?${search}`
+    : `/employers/${employerId}/ops-desk`;
 }
 
 export function incidentTraceHref(

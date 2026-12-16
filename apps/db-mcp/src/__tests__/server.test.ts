@@ -18,6 +18,7 @@ const config: DatabaseMcpConfig = {
   ssl: false,
   trustServerCertificate: false,
   sqlitePath: ':memory:',
+  allowExecute: false,
 };
 
 async function connectClientAndServer() {
@@ -51,6 +52,7 @@ describe('createServer', () => {
         'db_add_relationship',
         'db_get_stored_procedure_script',
         'db_get_stored_procedure_dependencies',
+        'db_execute_select',
         'db_execute_stored_procedure',
       ]);
     } finally {

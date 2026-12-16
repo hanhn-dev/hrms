@@ -16,6 +16,7 @@ const ConfigSchema = z.object({
   DB_MCP_SSL: BooleanEnvSchema,
   DB_MCP_TRUST_SERVER_CERTIFICATE: BooleanEnvSchema,
   DB_MCP_SQLITE_PATH: z.string().optional(),
+  DB_MCP_ALLOW_EXECUTE: BooleanEnvSchema,
 }).superRefine((value, context) => {
   const connectionString = optionalString(value.DB_MCP_CONNECTION_STRING);
   const sqlitePath = optionalString(value.DB_MCP_SQLITE_PATH);
@@ -56,6 +57,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): DatabaseMcp
     ssl: parsed.DB_MCP_SSL,
     trustServerCertificate: parsed.DB_MCP_TRUST_SERVER_CERTIFICATE,
     sqlitePath: optionalString(parsed.DB_MCP_SQLITE_PATH),
+    allowExecute: parsed.DB_MCP_ALLOW_EXECUTE,
   };
 }
 

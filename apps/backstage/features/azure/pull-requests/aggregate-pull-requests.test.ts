@@ -27,6 +27,7 @@ function candidate(
     relatedWorkItemIds: [],
     requestedWorkItemIds: [],
     childWorkItemIds: [],
+    affectedByWorkItemIds: [],
     ...partial,
   };
 }

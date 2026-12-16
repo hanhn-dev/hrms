@@ -1037,6 +1037,63 @@ export async function searchWorkItemIds(
   };
 }
 
+/** TDG custom Status picklist (form label "Status"); value e.g. Closed on QA. */
+export const WORK_ITEM_TDG_STATUS_FIELD = '_State.TDG';
+export const CLOSED_ON_QA_STATUS = 'Closed on QA';
+const CLOSED_ON_QA_WORK_ITEM_TYPES = ['Product Backlog Item', 'Issue'] as const;
+
+/**
+ * WIQL for Done PBIs/Issues in one iteration whose TDG Status is Closed on QA.
+ */
+export function buildClosedOnQaWorkItemsWiql(project: string, iterationPath: string): string {
+  const typeClause = equalsAny('System.WorkItemType', CLOSED_ON_QA_WORK_ITEM_TYPES);
+  const conditions = [
+    `[System.TeamProject] = '${escapeWiqlString(project)}'`,
+    `[System.IterationPath] UNDER '${escapeWiqlString(iterationPath)}'`,
+    `[System.State] = 'Done'`,
+    typeClause!,
+    `[${WORK_ITEM_TDG_STATUS_FIELD}] = '${escapeWiqlString(CLOSED_ON_QA_STATUS)}'`,
+  ];
+  return `SELECT [System.Id] FROM WorkItems WHERE ${conditions.join(' AND ')} ORDER BY [System.ChangedDate] DESC`;
+}
+
+/**
+ * IDs of Done Product Backlog Items and Issues in `iterationPath` with
+ * Status Closed on QA (`_State.TDG`). Capped at 200.
+ */
+export async function listClosedOnQaWorkItemIds(
+  client: AzureDevOpsClient,
+  iterationPath: string,
+  config: AzureDevOpsConfig = client.config,
+): Promise<{ ids: number[]; truncated: boolean }> {
+  const trimmed = iterationPath.trim();
+  if (trimmed.length === 0) {
+    return { ids: [], truncated: false };
+  }
+
+  const top = 200;
+  const wiql = buildClosedOnQaWorkItemsWiql(config.project, trimmed);
+  const witApi = await client.getWorkItemTrackingApi();
+
+  let queryResult;
+  try {
+    queryResult = await witApi.queryByWiql({ query: wiql }, undefined, undefined, top);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`WIQL query error: ${message}`);
+  }
+
+  const ids = (queryResult.workItems ?? [])
+    .slice(0, top)
+    .map((workItem) => workItem.id)
+    .filter((id): id is number => typeof id === 'number');
+
+  return {
+    ids,
+    truncated: ids.length >= top,
+  };
+}
+
 export const WORK_ITEM_REPORTED_DATE_FIELD = 'System.CreatedDate';
 export const WORK_ITEM_PLANNED_RELEASE_DATE_FIELD = 'TDG.PlannedDate1';
 

@@ -3,7 +3,9 @@
 import {
   emptyPullRequestSearchCriteria,
   listAreaModules,
+  listClosedOnQaWorkItemIds as listClosedOnQaWorkItemIdsInAzure,
   listTeamMembers,
+  listProjectIterations,
   listTeamIterations,
   PULL_REQUEST_STATUS_OPTIONS,
   searchIdentities,
@@ -41,7 +43,8 @@ export async function loadPullRequestSearchOptions(): Promise<PullRequestSearchO
   await requireFeature("azure");
   const [teamMembers, iterations] = await Promise.all([
     loadAzurePeopleRoster(),
-    listTeamIterations(getAzureDevOpsClient()),
+    // Full project iteration tree — team settings only include a small selected set.
+    listProjectIterations(getAzureDevOpsClient()),
   ]);
   return { teamMembers, modules: [], iterations };
 }
@@ -49,6 +52,14 @@ export async function loadPullRequestSearchOptions(): Promise<PullRequestSearchO
 export async function loadPullRequestAreas(): Promise<AreaModule[]> {
   await requireFeature("azure");
   return listAreaModules(getAzureDevOpsClient());
+}
+
+/** Done PBIs/Issues in a sprint with TDG Status Closed on QA (`_State.TDG`). */
+export async function loadClosedOnQaWorkItemIds(
+  iterationPath: string,
+): Promise<{ ids: number[]; truncated: boolean }> {
+  await requireFeature("azure");
+  return listClosedOnQaWorkItemIdsInAzure(getAzureDevOpsClient(), iterationPath);
 }
 
 export async function searchPullRequests(

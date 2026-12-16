@@ -9,6 +9,8 @@
     "lint": "eslint app components lib features shared --max-warnings 0",
     "test": "node ./scripts/run-vitest.mjs run",
     "index:flows": "node --experimental-strip-types ./features/flows/index-request-flow.ts",
+    "index:error-catalog": "node --experimental-strip-types ./features/employer/error-trace/index-error-catalog.ts",
+    "scan:errors": "npm run index:error-catalog",
     "test:watch": "node ./scripts/run-vitest.mjs"
   },
   "dependencies": {

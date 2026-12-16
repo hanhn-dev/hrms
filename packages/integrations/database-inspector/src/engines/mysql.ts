@@ -6,6 +6,7 @@ import {
   normalizeDefinition,
   normalizeRoutineParameterMode,
 } from './shared.js';
+import { applyCatalogNameAndLimit } from '../catalog-query.js';
 import type {
   CatalogQuery,
   DatabaseCatalog,
@@ -81,10 +82,11 @@ export async function getMySqlCatalog(
     `);
     const objectRows = objectRowsResult as MySqlCatalogRow[];
 
-    const objects: DatabaseObjectSummary[] = objectRows
+    const allObjects: DatabaseObjectSummary[] = objectRows
       .filter((row: MySqlCatalogRow) => matchesCatalogFilter(schemaFilter, kinds, row.schema_name, row.object_kind))
       .map((row: MySqlCatalogRow) => createSummary(row.schema_name, row.object_name, row.object_kind, supportsDefinition(row.object_kind)));
 
+    const { objects, truncated, warnings } = applyCatalogNameAndLimit(allObjects, query);
     const visibleObjectIds = new Set(objects.map((object) => object.id));
     const relationships = query.includeRelationships
       ? await loadMySqlCatalogRelationships(connection, visibleObjectIds)
@@ -95,7 +97,8 @@ export async function getMySqlCatalog(
       schemas: [...new Set(objects.map((object) => object.schema))],
       objects,
       relationships,
-      warnings: [],
+      warnings,
+      truncated,
     };
   } finally {
     await connection.end().catch(() => undefined);

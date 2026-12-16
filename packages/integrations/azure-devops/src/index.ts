@@ -133,17 +133,21 @@ export {
 	getWorkItemHierarchyContext,
 	getWorkItemScheduleDates,
 	getWorkItemsByIds,
+	listClosedOnQaWorkItemIds,
 	listWorkItems,
 	mapWorkItemLinks,
 	parseWorkItemIdsInput,
 	queryWorkItems,
 	searchWorkItemIds,
 	searchWorkItems,
+	buildClosedOnQaWorkItemsWiql,
 	buildSearchWorkItemsWiql,
 	textToWorkItemHtml,
 	withWorkItemLinkTitles,
+	CLOSED_ON_QA_STATUS,
 	WORK_ITEM_PLANNED_RELEASE_DATE_FIELD,
 	WORK_ITEM_REPORTED_DATE_FIELD,
+	WORK_ITEM_TDG_STATUS_FIELD,
 } from './work-items.js';
 export type { WorkItemScheduleDates } from './work-items.js';
 export { getWorkItemComments } from './work-item-comments.js';
@@ -151,7 +155,12 @@ export { getWorkItemSpecContext } from './work-item-spec-context.js';
 export { getWorkItemFieldRevisions } from './work-item-revisions.js';
 export { getWorkItemStateAges, getWorkItemStateEnteredAt } from './work-item-state-age.js';
 export { listPullRequestThreads } from './pull-request-threads.js';
-export { getIterationWorkItems, listTeamIterations } from './iterations.js';
+export {
+	getIterationWorkItems,
+	listProjectIterations,
+	listTeamIterations,
+	toWorkItemIterationPath,
+} from './iterations.js';
 export { listTaskboardColumns, listTaskboardWorkItemColumns } from './taskboard.js';
 export type {
 	CompareGitCommitsInput,
@@ -168,6 +177,8 @@ export type {
 	GitFilePair,
 	GitFileSide,
 	GitFileVersion,
+	GitContentHit,
+	GitContentMatch,
 	GitLineDiffBlock,
 	GitRepositorySummary,
 	ListGitAuthorActivityInput,
@@ -177,6 +188,7 @@ export type {
 export {
 	GIT_CHANGE_PAGE_SIZE,
 	GIT_COMMIT_PAGE_SIZE,
+	GIT_CONTENT_SEARCH_LIMIT,
 	GIT_PATH_SEARCH_CANDIDATE_LIMIT,
 	compareGitCommits,
 	getGitCommitDetail,
@@ -186,5 +198,6 @@ export {
 	listGitFiles,
 	listGitRepositories,
 	readGitFilePair,
+	searchGitContent,
 	searchGitPaths,
 } from './git-trace.js';

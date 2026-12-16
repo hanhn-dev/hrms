@@ -6,10 +6,12 @@ import {
   type FieldsUpdatedMessage,
   type FillRequest,
   type FillReport,
+  type RunTestCaseRequest,
   type ScanRequest,
   type ScannedField,
   type StartPickAutoTypeRequest,
   type StartPickFillRequest,
+  type TestCaseProgressMessage,
 } from "@/shared/messaging";
 import { showPageToast, toastFillResult, toastAutoTypeResult } from "@/shared/page-toast";
 import {
@@ -40,6 +42,8 @@ import { bindPageShortcuts } from "@/features/shortcuts";
 import { isAllowedPageUrl } from "@/shared/allowed-hosts";
 import type { PersonaId } from "@/features/personas";
 import type { ScenarioId } from "@/features/scenarios";
+import { runTestCase } from "@/features/step-runner/runner";
+import { parseTestCase } from "@/features/step-runner/schema";
 
 /** Last element under a context-menu click. */
 let lastContextTarget: Element | null = null;
@@ -48,6 +52,8 @@ let lastRootSelector: string | undefined;
 let extraAllowedHosts: string[] = [];
 /** Active keystroke job; replaced when a new AUTO_TYPE starts. */
 let typingSession: AbortController | null = null;
+/** Active step-based test case; replaced when a new RUN_TEST_CASE starts. */
+let testCaseSession: AbortController | null = null;
 
 function beginTypingSession(): AbortController {
   typingSession?.abort();
@@ -71,6 +77,28 @@ function finishTypingSession(controller: AbortController): void {
 
 function isTypingSessionActive(): boolean {
   return typingSession != null && !typingSession.signal.aborted;
+}
+
+function beginTestCaseSession(): AbortController {
+  testCaseSession?.abort();
+  typingSession?.abort();
+  testCaseSession = new AbortController();
+  return testCaseSession;
+}
+
+function cancelTestCaseSession(): boolean {
+  cancelTypingSession();
+  if (!testCaseSession || testCaseSession.signal.aborted) {
+    return false;
+  }
+  testCaseSession.abort();
+  return true;
+}
+
+function finishTestCaseSession(controller: AbortController): void {
+  if (testCaseSession === controller) {
+    testCaseSession = null;
+  }
 }
 
 function trackContextTarget(): void {
@@ -309,6 +337,85 @@ async function handleCancelAutoType(): Promise<AutofillResponse> {
   return { ok: true, cancelled: true };
 }
 
+async function handleCancelTestCase(): Promise<AutofillResponse> {
+  cancelTestCaseSession();
+  return { ok: true, cancelled: true };
+}
+
+async function handleRunTestCase(
+  request: RunTestCaseRequest,
+): Promise<AutofillResponse> {
+  const testCase = parseTestCase(request.testCase);
+  if (!testCase || testCase.steps.length === 0) {
+    return { ok: false, error: "Invalid or empty test case" };
+  }
+
+  // Prefer the frame that already has a marked form / fillable controls.
+  if (
+    !getMarkedScanRoot() &&
+    countFillableControls(document) === 0 &&
+    !request.rootSelector
+  ) {
+    return { ok: true, started: false, report: {
+      testCaseId: testCase.id,
+      name: testCase.name,
+      passed: false,
+      results: [],
+      at: Date.now(),
+      url: location.href,
+    } };
+  }
+
+  const controller = beginTestCaseSession();
+  showPageToast(`Running “${testCase.name}”… Esc to cancel`, "info");
+  try {
+    const report = await runTestCase({
+      testCase,
+      personaId: request.personaId,
+      scenarioId: request.scenarioId,
+      typingDelayMs: request.typingDelayMs,
+      startWithInvalid: request.startWithInvalid,
+      overwriteExistingValues: request.overwriteExistingValues,
+      rootSelector: request.rootSelector ?? lastRootSelector,
+      useMarkedRoot: request.useMarkedRoot !== false,
+      signal: controller.signal,
+      onStepComplete: (result, stepIndex, stepCount) => {
+        const progress: TestCaseProgressMessage = {
+          type: MESSAGE.TEST_CASE_PROGRESS,
+          testCaseId: testCase.id,
+          stepIndex,
+          stepCount,
+          result,
+        };
+        chrome.runtime.sendMessage(progress).catch(() => {
+          /* ignore */
+        });
+      },
+    });
+
+    if (report.cancelled) {
+      showPageToast(`Test case cancelled: ${testCase.name}`, "info");
+    } else if (report.passed) {
+      showPageToast(`Test case passed: ${testCase.name}`, "success");
+    } else {
+      const failed = report.results.find((r) => r.status === "failed");
+      showPageToast(
+        `Test case failed: ${failed?.message ?? testCase.name}`,
+        "error",
+      );
+    }
+
+    return { ok: true, started: true, report };
+  } catch (error) {
+    const messageText =
+      error instanceof Error ? error.message : "Test case failed";
+    showPageToast(`Autofill: ${messageText}`, "error");
+    return { ok: false, error: messageText };
+  } finally {
+    finishTestCaseSession(controller);
+  }
+}
+
 async function handleFill(request: FillRequest): Promise<AutofillResponse> {
   let root: ParentNode = document;
 
@@ -533,6 +640,10 @@ export async function dispatchAutofillMessage(
       return handleCancelPickScan();
     case MESSAGE.CANCEL_AUTO_TYPE:
       return handleCancelAutoType();
+    case MESSAGE.CANCEL_TEST_CASE:
+      return handleCancelTestCase();
+    case MESSAGE.RUN_TEST_CASE:
+      return handleRunTestCase(message);
     case MESSAGE.TOGGLE_FLOAT_MENU:
       return handleToggleFloatMenu();
     case MESSAGE.CLOSE_FLOAT_MENU:
@@ -620,8 +731,11 @@ function mountContentRuntime(): void {
     },
     onEscape: (event) => {
       const typing = isTypingSessionActive();
+      const testing =
+        testCaseSession != null && !testCaseSession.signal.aborted;
       void chrome.runtime.sendMessage({ type: MESSAGE.CANCEL_AUTO_TYPE });
-      if (typing) {
+      void chrome.runtime.sendMessage({ type: MESSAGE.CANCEL_TEST_CASE });
+      if (typing || testing) {
         event.preventDefault();
         event.stopPropagation();
         return;

@@ -18,6 +18,8 @@ export interface DatabaseMcpConfig {
   readonly ssl: boolean;
   readonly trustServerCertificate: boolean;
   readonly sqlitePath: string | undefined;
+  /** When false (default), db_execute_stored_procedure refuses to run. */
+  readonly allowExecute: boolean;
 }
 
 export interface DatabaseRelationshipEndpoint {
@@ -47,6 +49,8 @@ export interface DatabaseCatalog {
   readonly objects: readonly DatabaseObjectSummary[];
   readonly relationships: readonly DatabaseRelationship[];
   readonly warnings: readonly string[];
+  /** True when nameContains/limit cut the object list. */
+  readonly truncated: boolean;
   /** Pasteable script for the catalog SELECT. Set by SQL Server only. */
   readonly queryScript?: string;
 }
@@ -62,6 +66,10 @@ export interface CatalogQuery {
   readonly schema?: string;
   readonly kinds?: readonly DatabaseObjectKind[];
   readonly includeRelationships?: boolean;
+  /** Case-insensitive substring on object name. Ignored when shorter than 2 chars. */
+  readonly nameContains?: string;
+  /** Max objects to return. When omitted, no cap. Hard cap 500. MCP defaults to 100. */
+  readonly limit?: number;
 }
 
 export interface RoutineParameter {
@@ -266,4 +274,17 @@ export interface StoredProcedureExecutionResult extends OperationResult {
   readonly rowsAffected: readonly number[] | null;
   /** Actual showplan XML documents. Null when a plan was not requested. */
   readonly executionPlans: readonly string[] | null;
+}
+
+export interface ExecuteSelectRequest {
+  readonly sql: string;
+  readonly maxRows?: number;
+}
+
+export interface ExecuteSelectResult {
+  readonly rows: readonly Record<string, unknown>[];
+  readonly rowCount: number;
+  readonly truncated: boolean;
+  readonly maxRows: number;
+  readonly queryScript: string;
 }

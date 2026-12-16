@@ -4,6 +4,26 @@
       "type": "stdio",
       "command": "node",
       "args": ["--env-file=apps/az-mcp/.env", "apps/az-mcp/dist/index.js"]
+    },
+    "db-mcp-dev": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=apps/db-mcp/.env.dev", "apps/db-mcp/dist/index.js"]
+    },
+    "db-mcp-qa": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=apps/db-mcp/.env.qa", "apps/db-mcp/dist/index.js"]
+    },
+    "db-mcp-staging": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=apps/db-mcp/.env.staging", "apps/db-mcp/dist/index.js"]
+    },
+    "db-mcp-replica": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=apps/db-mcp/.env.replica", "apps/db-mcp/dist/index.js"]
     }
   }
 }

@@ -68,6 +68,7 @@ On macOS, Alt is the Option key (`⌥⇧P`, …).
 | `personas` | `src/features/personas` | Random valid vs invalid email/phone profiles |
 | `scenarios` | `src/features/scenarios` | My Details packs (bank IFSC, employment dates, contact) |
 | `auto-type` | `src/features/auto-type` | Per-character keystroke typing (single field or sequential form) |
+| `step-runner` | `src/features/step-runner` | Declarative UI test cases (fill → click → wait → assert) |
 | `popup` | `src/features/popup` | Ant Design popup panels (profile, report, hosts) |
 | `float-menu` | `src/features/float-menu` | On-page FAB + feature menu (top frame) |
 | `context-menu` | `src/features/context-menu` | Menu ids / registration |
@@ -81,6 +82,14 @@ Thin adapters: `src/background/service-worker.ts`, `src/content/content-script.t
 - **Overwrite existing values** — off by default; Fill skips non-empty fields unless this is checked.
 - **Last fill report** — filled / skipped / failed with reasons after each fill.
 - **Allowed hosts** — localhost and `*.thedigitalgroup.com` always work; add customer UAT hostnames (Chrome prompts for optional host permission).
+
+### Test cases (popup)
+
+Author ordered steps and run them on the active tab (same session you are already signed into):
+
+1. Open the extension popup → **Test cases** → **New**.
+2. Add steps: `fill` / `type` (uses current persona + scenario), `click` (CSS selector or button text), `wait` (ms and/or wait for a selector), `assert` (`visible`, `textContains`, `valueEquals`).
+3. Click **Run on active tab**. Esc or **Stop** cancels. Cases persist across extension reloads.
 
 
 ## Tests

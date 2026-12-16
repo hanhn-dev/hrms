@@ -44,7 +44,7 @@ describe('stored procedure services', () => {
     expect(insight.warnings).toContain('Stored procedure dependency inspection is unsupported for SQLite.');
   });
 
-  it('returns an unsupported execute response for SQLite', async () => {
+  it('refuses execute when allowExecute is false', async () => {
     const db = createSqliteTestDatabase('PRAGMA foreign_keys = ON;');
     databases.push(db);
 
@@ -53,6 +53,25 @@ describe('stored procedure services', () => {
       name: 'sync_users',
       payload: { LoginId: 1 },
     });
+
+    expect(result.ok).toBe(false);
+    expect(result.operation).toBe('db_execute_stored_procedure');
+    expect(result.error).toContain('DB_MCP_ALLOW_EXECUTE=true');
+    expect(result.recordsets).toBeNull();
+  });
+
+  it('returns an unsupported execute response for SQLite when execute is allowed', async () => {
+    const db = createSqliteTestDatabase('PRAGMA foreign_keys = ON;');
+    databases.push(db);
+
+    const result = await executeStoredProcedure(
+      { ...db.config, allowExecute: true },
+      {
+        schema: 'main',
+        name: 'sync_users',
+        payload: { LoginId: 1 },
+      },
+    );
 
     expect(result.ok).toBe(false);
     expect(result.operation).toBe('db_execute_stored_procedure');

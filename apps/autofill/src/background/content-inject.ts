@@ -17,7 +17,8 @@ export function shouldPrepareContentScripts(messageType: string): boolean {
     messageType === MESSAGE.START_PICK_SCAN ||
     messageType === MESSAGE.START_PICK_FILL ||
     messageType === MESSAGE.START_PICK_AUTO_TYPE ||
-    messageType === MESSAGE.SCAN
+    messageType === MESSAGE.SCAN ||
+    messageType === MESSAGE.RUN_TEST_CASE
   );
 }
 

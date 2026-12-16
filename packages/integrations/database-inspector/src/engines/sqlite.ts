@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
+import { applyCatalogNameAndLimit } from '../catalog-query.js';
+import { assertSelectOnly, wrapSelectForSqliteLimit } from '../select-guard.js';
 import { emptyObjectStructure } from './shared.js';
 
 import type {
@@ -13,6 +15,8 @@ import type {
   DatabaseObjectSummary,
   DatabaseRelationship,
   DependencySummary,
+  ExecuteSelectRequest,
+  ExecuteSelectResult,
   ObjectDetailsRequest,
   RelationshipMutationRequest,
   StoredProcedureInsight,
@@ -58,11 +62,15 @@ export function getSqliteCatalog(config: DatabaseMcpConfig, query: CatalogQuery 
     const schema = query.schema?.trim() || 'main';
     const kinds = query.kinds ? new Set(query.kinds) : undefined;
     const masterRows = readMasterRows(database)
-      .filter((row) => row.type === 'table' || row.type === 'view')
-      .filter((row) => matchesKind(kinds, mapSqliteTypeToKind(row.type)))
+      .filter((row) => {
+        if (!kinds) {
+          return row.type === 'table' || row.type === 'view';
+        }
+        return matchesKind(kinds, mapSqliteTypeToKind(row.type));
+      })
       .sort((left, right) => left.name.localeCompare(right.name));
 
-    const objects = masterRows.map<DatabaseObjectSummary>((row) => ({
+    const allObjects = masterRows.map<DatabaseObjectSummary>((row) => ({
       id: buildObjectId(schema, row.name),
       schema,
       name: row.name,
@@ -71,8 +79,11 @@ export function getSqliteCatalog(config: DatabaseMcpConfig, query: CatalogQuery 
       dependencySupport: 'partial',
     }));
 
+    const { objects, truncated, warnings } = applyCatalogNameAndLimit(allObjects, query);
     const relationships = query.includeRelationships
-      ? objects.flatMap((object) => readTableRelationships(database, schema, object.name))
+      ? objects
+          .filter((object) => object.kind === 'table')
+          .flatMap((object) => readTableRelationships(database, schema, object.name))
       : [];
 
     return {
@@ -80,7 +91,8 @@ export function getSqliteCatalog(config: DatabaseMcpConfig, query: CatalogQuery 
       schemas: [schema],
       objects,
       relationships,
-      warnings: [],
+      warnings,
+      truncated,
     };
   });
 }
@@ -122,6 +134,51 @@ export function getSqliteObjectDetails(config: DatabaseMcpConfig, request: Objec
       warnings: [],
     };
   });
+}
+
+const DEFAULT_SELECT_MAX_ROWS = 200;
+const MAX_SELECT_ROWS = 500;
+
+export function executeSqliteSelect(
+  config: DatabaseMcpConfig,
+  request: ExecuteSelectRequest,
+): ExecuteSelectResult {
+  const sqlText = assertSelectOnly(request.sql);
+  const maxRows = clampSelectRows(request.maxRows);
+  const wrapped = wrapSelectForSqliteLimit(sqlText, maxRows + 1);
+
+  return withDatabase(config, true, (database) => {
+    const recordset = database.prepare(wrapped).all() as Record<string, unknown>[];
+    const truncated = recordset.length > maxRows;
+    const limited = truncated ? recordset.slice(0, maxRows) : recordset;
+
+    return {
+      rows: limited.map(serializeSelectRow),
+      rowCount: limited.length,
+      truncated,
+      maxRows,
+      queryScript: wrapped,
+    };
+  });
+}
+
+function clampSelectRows(maxRows: number | undefined): number {
+  if (maxRows === undefined || !Number.isFinite(maxRows)) {
+    return DEFAULT_SELECT_MAX_ROWS;
+  }
+  return Math.min(MAX_SELECT_ROWS, Math.max(1, Math.trunc(maxRows)));
+}
+
+function serializeSelectRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value === 'bigint') {
+      out[key] = value.toString();
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 export function getSqliteStoredProcedureScript(_config: DatabaseMcpConfig, request: StoredProcedureRequest): StoredProcedureInsight {

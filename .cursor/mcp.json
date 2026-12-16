@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "db-mcp-dev": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--env-file=D:\\hrms\\apps\\db-mcp\\.env.dev",
+        "D:\\hrms\\apps\\db-mcp\\dist\\index.js"
+      ]
+    },
+    "db-mcp-qa": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--env-file=D:\\hrms\\apps\\db-mcp\\.env.qa",
+        "D:\\hrms\\apps\\db-mcp\\dist\\index.js"
+      ]
+    },
+    "db-mcp-staging": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--env-file=D:\\hrms\\apps\\db-mcp\\.env.staging",
+        "D:\\hrms\\apps\\db-mcp\\dist\\index.js"
+      ]
+    },
+    "db-mcp-replica": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--env-file=D:\\hrms\\apps\\db-mcp\\.env.replica",
+        "D:\\hrms\\apps\\db-mcp\\dist\\index.js"
+      ]
+    }
+  }
+}

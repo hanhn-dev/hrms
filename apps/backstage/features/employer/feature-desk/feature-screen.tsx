@@ -147,6 +147,17 @@ export function FeatureDeskScreen({
               Incident Trace
             </Link>
           </li>
+          <li>
+            <Link
+              href={`/employers/${employerId}/ops-desk${
+                state.employee
+                  ? `?employee=${encodeURIComponent(state.employee)}`
+                  : ""
+              }`}
+            >
+              Ops Desk
+            </Link>
+          </li>
         </ul>
       </section>
 

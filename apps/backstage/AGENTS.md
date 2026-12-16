@@ -128,6 +128,7 @@ Adding a markdown file under the matching `content/` folder is enough — slugs 
 - **`content/azure/_roadmap/roadmap.json`** — local roadmap of time frames, work item ids, and the active sprint's rank and dates (gitignored). Edited at `/azure/roadmap`. Adding an id reads that work item from Azure DevOps. Order and dates are not written back.
 - **`content/azure/_progress-teams/teams.json`** — local progress teams (name, Azure DevOps team, members) for `/azure/teams` and `/azure/progress` (gitignored). Not written to Azure DevOps. Migrates once from legacy `_progress-lists/lists.json` when present.
 - **`content/azure/_git-branch-defaults/defaults.json`** — per-repository Git screen defaults (history branch, compare left, compare right) for `/azure/git` (gitignored). Not written to Azure DevOps. TDG HRMS DB uses QA and Staging until a row is saved.
+- **`content/error-trace/error-catalog.json`** — Employer Error Trace catalog of client-facing messages mined from local SourceCode + HRMS-DATABASE (gitignored). Build with `npm run index:error-catalog` or `npm run scan:errors` from the hrms root (message, file, function, condition). Screen `/employers/{id}/error-trace` can **Setup data** by applying the Ops Desk repro pack for the hit’s feature (not My Details only). See `content/error-trace/README.md`.
 - **`content/azure/_progress-lists/lists.json`** — legacy tracking lists (gitignored). Read only for migration into `_progress-teams`.
 - **`content/llm-wiki/`** — **byte-for-byte mirror** of `d:\TDG HRMS DB\llm-wiki\` when that folder exists. Sync with `/sync-llm-wiki`. Cursor: `apps/backstage/.llm-wiki-sync-state.json`. `/track-db-updates` may patch catalog/domain pages for objects in *this run's* SQL delta (edit the DB-repo wiki when it exists, otherwise this tree). Do not hand-edit otherwise.
 - **`content/wiki/`** — hand-authored Docs pages (baselines, liquibase notes). `/track-db-updates` owns `database-changelog.md` only. Wiki-sync must not touch this folder. Cursor: `apps/backstage/.db-updates-state.json`.
@@ -273,3 +274,11 @@ menu: Leave & Attendance
 submenu: L&A Tasks
 ---
 ```
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

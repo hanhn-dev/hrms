@@ -22,6 +22,7 @@ export const GIT_COMMIT_PAGE_SIZE = 50;
 export const GIT_CHANGE_PAGE_SIZE = 100;
 export const GIT_FILE_TEXT_LIMIT_BYTES = 100_000;
 export const GIT_PATH_SEARCH_CANDIDATE_LIMIT = 200;
+export const GIT_CONTENT_SEARCH_LIMIT = 25;
 
 const HEADS_PREFIX = 'refs/heads/';
 /** Azure DevOps matches `heads/` against `refs/heads/*`. A `refs/heads/` filter returns nothing. */
@@ -276,6 +277,43 @@ const CodeSearchResponseSchema = z.object({
     .optional(),
 });
 
+const CodeContentSearchResponseSchema = z.object({
+  infoCode: z.number().optional(),
+  results: z
+    .array(
+      z.object({
+        path: z.string().optional(),
+        fileName: z.string().optional(),
+        matches: z
+          .object({
+            content: z
+              .array(
+                z.object({
+                  line: z.number().optional(),
+                  column: z.number().optional(),
+                  codeSnippet: z.string().optional(),
+                }),
+              )
+              .optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+export interface GitContentMatch {
+  readonly line: number;
+  readonly column: number | null;
+  readonly snippet: string;
+}
+
+export interface GitContentHit {
+  readonly path: string;
+  readonly fileName: string | null;
+  readonly matches: readonly GitContentMatch[];
+}
+
 const listedFilesByBranch = new Map<string, Promise<readonly string[]>>();
 
 function listedFilesCacheKey(repositoryId: string, branch: string): string {
@@ -387,6 +425,91 @@ export async function searchGitPaths(
   }
 
   return [...paths];
+}
+
+/**
+ * Full-text Azure Code Search for a string inside file contents.
+ * Does not fall back to listing the branch tree (that is path-only).
+ */
+export async function searchGitContent(
+  client: AzureDevOpsClient,
+  repositoryId: string,
+  branch: string,
+  query: string,
+  top = GIT_CONTENT_SEARCH_LIMIT,
+): Promise<GitContentHit[]> {
+  const resolvedRepositoryId = requireText(repositoryId, 'Repository');
+  const resolvedBranch = normalizeBranchName(branch);
+  if (resolvedBranch.length === 0) {
+    throw new Error('Branch is required');
+  }
+  const literal = literalSearchTerm(query);
+  if (literal.length < 2) {
+    return [];
+  }
+  const escaped = literal.replace(/"/g, '');
+  if (escaped.length < 2) {
+    return [];
+  }
+  const limit = clampPositive(top, GIT_CONTENT_SEARCH_LIMIT, GIT_CONTENT_SEARCH_LIMIT);
+
+  const gitApi = await client.getGitApi();
+  const repository = await withAzureDevOpsTimeout(
+    gitApi.getRepository(resolvedRepositoryId, client.config.project),
+  );
+  const repositoryName = repository.name?.trim() ?? '';
+  if (repositoryName.length === 0) {
+    throw new Error('Repository was not found');
+  }
+
+  const payload = await client.postJson(codeSearchUrl(client.config.orgUrl, client.config.project), {
+    searchText: `"${escaped}"`,
+    $skip: 0,
+    $top: limit,
+    filters: {
+      Project: [client.config.project],
+      Repository: [repositoryName],
+      Branch: [resolvedBranch],
+    },
+    includeFacets: false,
+    includeSnippet: true,
+  });
+  const parsed = CodeContentSearchResponseSchema.safeParse(payload);
+  if (!parsed.success) {
+    throw new Error('Code content search returned an unexpected response.');
+  }
+
+  const hits: GitContentHit[] = [];
+  for (const result of parsed.data.results ?? []) {
+    const path = formatPath(result.path);
+    if (path === null || path === '/') {
+      continue;
+    }
+    const matches: GitContentMatch[] = [];
+    for (const match of result.matches?.content ?? []) {
+      const line = match.line;
+      if (typeof line !== 'number' || !Number.isFinite(line) || line < 1) {
+        continue;
+      }
+      matches.push({
+        line: Math.trunc(line),
+        column: typeof match.column === 'number' ? Math.trunc(match.column) : null,
+        snippet: (match.codeSnippet ?? '').trim(),
+      });
+    }
+    if (matches.length === 0) {
+      matches.push({ line: 1, column: null, snippet: '' });
+    }
+    hits.push({
+      path,
+      fileName: result.fileName?.trim() || null,
+      matches,
+    });
+    if (hits.length >= limit) {
+      break;
+    }
+  }
+  return hits;
 }
 
 export async function listGitCommits(

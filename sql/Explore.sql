@@ -364,5 +364,9 @@ WHERE EmployerId = 25
 SELECT TOP 100 * FROM TEmployeeDetail_Section_Category
 SELECT TOP 100 * FROM TEmployeeDetail_Fields
 
+SELECT TOP 100 * FROM TEmployeeNominationCategory
+
+SELECT TOP 100 * FROM TEmployeeNomination
 
 
+sp_helptext SP_EMPMD_GetEmpNominationCategory 

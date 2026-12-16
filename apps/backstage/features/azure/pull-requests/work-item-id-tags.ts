@@ -17,3 +17,23 @@ export function joinWorkItemIdTags(tags: readonly string[]): string {
     .filter((tag) => tag.length > 0)
     .join(", ");
 }
+
+/**
+ * Merge numeric work-item IDs into an existing comma-separated tags string (deduped, order preserved).
+ */
+export function mergeWorkItemIdTags(existing: string, ids: readonly number[]): string {
+  const seen = new Set(splitWorkItemIdTags(existing));
+  const merged = [...seen];
+  for (const id of ids) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      continue;
+    }
+    const tag = String(id);
+    if (seen.has(tag)) {
+      continue;
+    }
+    seen.add(tag);
+    merged.push(tag);
+  }
+  return joinWorkItemIdTags(merged);
+}

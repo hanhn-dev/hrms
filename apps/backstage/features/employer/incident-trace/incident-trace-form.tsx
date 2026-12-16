@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Button, Form, Input, Space } from "antd";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SearchSelect } from "@/shared/ui";
+import { opsDeskHref } from "@/features/employer/ops-desk/parse-query";
 import {
   INCIDENT_FEATURES,
   incidentTraceHref,
@@ -62,6 +64,14 @@ export function IncidentTraceForm({
           <Button type="primary" htmlType="submit">
             Run trace
           </Button>
+          <Link
+            href={opsDeskHref(employerId, {
+              employee: employee.trim() || null,
+              feature: feature === "all" ? null : feature,
+            })}
+          >
+            Open Ops Desk
+          </Link>
         </Space>
       </Form.Item>
     </Form>

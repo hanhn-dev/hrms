@@ -9,6 +9,10 @@ export function createGetObjectDetailsHandler(config: DatabaseMcpConfig): ToolCa
       name: String(args.name ?? ''),
       kind: args.kind as ObjectDetailsRequest['kind'],
       includeDependents: typeof args.includeDependents === 'boolean' ? args.includeDependents : false,
+      includeRelationships: typeof args.includeRelationships === 'boolean' ? args.includeRelationships : undefined,
+      includeDefinition: typeof args.includeDefinition === 'boolean' ? args.includeDefinition : undefined,
+      includeDependencies: typeof args.includeDependencies === 'boolean' ? args.includeDependencies : undefined,
+      includeStructure: typeof args.includeStructure === 'boolean' ? args.includeStructure : false,
     };
 
     try {
