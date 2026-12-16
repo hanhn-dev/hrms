@@ -2,6 +2,8 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import {
   AzureDevOpsClient,
   CREATE_WORK_ITEM_DEFAULTS,
+  PULL_REQUEST_THREAD_STATUS_OPTIONS,
+  WORK_ITEM_STATE_OPTIONS,
   WORK_ITEM_TYPE_OPTIONS,
   getWorkItem,
   getWorkItemHierarchyContext,
@@ -12,7 +14,10 @@ import type { AzureDevOpsConfig } from '@hrms/azure-devops';
 import { z } from 'zod';
 import { buildDraftSpecFromWorkItemPrompt } from './prompts/draft-spec-from-work-item.js';
 import { createWorkItemImageResourceHandler } from './resources/work-item-image-resource.js';
+import { createAddWorkItemCommentHandler } from './tools/add-work-item-comment.js';
+import { createDeleteWorkItemCommentHandler } from './tools/delete-work-item-comment.js';
 import { createCreateWorkItemHandler } from './tools/create-work-item.js';
+import { createUpdateWorkItemCommentHandler } from './tools/update-work-item-comment.js';
 import { createGetPullRequestHandler } from './tools/get-pull-request.js';
 import { createGetWorkItemCommentsHandler } from './tools/get-work-item-comments.js';
 import { createGetWorkItemImageHandler } from './tools/get-work-item-image.js';
@@ -20,8 +25,17 @@ import { createGetWorkItemPullRequestsHandler } from './tools/get-work-item-pull
 import { createGetWorkItemRevisionsHandler } from './tools/get-work-item-revisions.js';
 import { createGetWorkItemSpecContextHandler } from './tools/get-work-item-spec-context.js';
 import { createGetWorkItemsHandler } from './tools/get-work-items.js';
+import { createListIterationsHandler } from './tools/list-iterations.js';
 import { createListPullRequestThreadsHandler } from './tools/list-pull-request-threads.js';
+import { createListPullRequestsHandler } from './tools/list-pull-requests.js';
+import { createCreatePullRequestHandler } from './tools/create-pull-request.js';
+import { createCreatePullRequestThreadHandler } from './tools/create-pull-request-thread.js';
+import { createReplyPullRequestThreadHandler } from './tools/reply-pull-request-thread.js';
+import { createSearchPullRequestsHandler } from './tools/search-pull-requests.js';
 import { createSearchWorkItemsHandler } from './tools/search-work-items.js';
+import { createUpdatePullRequestReviewersHandler } from './tools/update-pull-request-reviewers.js';
+import { createUpdatePullRequestThreadHandler } from './tools/update-pull-request-thread.js';
+import { createUpdateWorkItemHandler } from './tools/update-work-item.js';
 
 type RegisteredToolResult = {
   content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>;
@@ -65,8 +79,20 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
   const getWorkItemSpecContextHandler = createGetWorkItemSpecContextHandler(client);
   const getWorkItemRevisionsHandler = createGetWorkItemRevisionsHandler(client);
   const listPullRequestThreadsHandler = createListPullRequestThreadsHandler(client);
+  const listPullRequestsHandler = createListPullRequestsHandler(client);
+  const createPullRequestThreadHandler = createCreatePullRequestThreadHandler(client);
+  const replyPullRequestThreadHandler = createReplyPullRequestThreadHandler(client);
+  const updatePullRequestThreadHandler = createUpdatePullRequestThreadHandler(client);
+  const createPullRequestHandler = createCreatePullRequestHandler(client);
+  const updatePullRequestReviewersHandler = createUpdatePullRequestReviewersHandler(client);
   const searchWorkItemsHandler = createSearchWorkItemsHandler(client, config);
   const createWorkItemHandler = createCreateWorkItemHandler(client, config);
+  const updateWorkItemHandler = createUpdateWorkItemHandler(client, config);
+  const addWorkItemCommentHandler = createAddWorkItemCommentHandler(client);
+  const updateWorkItemCommentHandler = createUpdateWorkItemCommentHandler(client);
+  const deleteWorkItemCommentHandler = createDeleteWorkItemCommentHandler(client);
+  const listIterationsHandler = createListIterationsHandler(client);
+  const searchPullRequestsHandler = createSearchPullRequestsHandler(client);
 
   registerTool(
     server,
@@ -133,6 +159,89 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
         acceptanceCriteria: args.acceptanceCriteria as string | undefined,
         parentId: args.parentId as number | undefined,
         project: args.project as string | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_update_work_item',
+    'Update fields on an existing work item (state, title, assignee, iteration, tags, priority, description, AC). Returns a receipt { id, title, state, assignedTo, areaPath, iterationPath, url }. Requires at least one field besides id.',
+    {
+      id: z.number().int().positive().describe('Work item ID'),
+      title: z.string().min(1).optional().describe('New title'),
+      state: z
+        .enum(WORK_ITEM_STATE_OPTIONS)
+        .optional()
+        .describe(`New state (${WORK_ITEM_STATE_OPTIONS.join(', ')})`),
+      assignedTo: z.string().min(1).optional().describe('Assignee display name'),
+      areaPath: z.string().min(1).optional().describe('Area path'),
+      iterationPath: z.string().min(1).optional().describe('Iteration path'),
+      tags: z.array(z.string()).optional().describe('Tags to set (replaces existing tags)'),
+      priority: z.number().int().min(1).max(4).optional().describe('Priority 1–4'),
+      description: z.string().optional().describe('Description (plain text or HTML)'),
+      acceptanceCriteria: z.string().optional().describe('Acceptance criteria (plain text or HTML)'),
+      project: z.string().min(1).optional().describe('Project override; defaults to configured project'),
+    },
+    async (args) =>
+      updateWorkItemHandler({
+        id: args.id as number,
+        title: args.title as string | undefined,
+        state: args.state as string | undefined,
+        assignedTo: args.assignedTo as string | undefined,
+        areaPath: args.areaPath as string | undefined,
+        iterationPath: args.iterationPath as string | undefined,
+        tags: args.tags as string[] | undefined,
+        priority: args.priority as number | undefined,
+        description: args.description as string | undefined,
+        acceptanceCriteria: args.acceptanceCriteria as string | undefined,
+        project: args.project as string | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_add_work_item_comment',
+    'Add a Markdown discussion comment to a work item (ADO renders headings/lists). Returns a receipt { workItemId, commentId, text }. Use after shipping a fix, e.g. "Fixed in PR #N @ sha". Prefer az_update_work_item_comment to edit an existing comment.',
+    {
+      id: z.number().int().positive().describe('Work item ID'),
+      text: z.string().min(1).describe('Comment text (Markdown)'),
+    },
+    async ({ id, text }) =>
+      addWorkItemCommentHandler({
+        id: id as number,
+        text: text as string,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_update_work_item_comment',
+    'Update an existing work item discussion comment as Markdown. Returns a receipt { workItemId, commentId, text }. Use to fix a comment that rendered as plain text, or to revise a previously posted briefing.',
+    {
+      id: z.number().int().positive().describe('Work item ID'),
+      commentId: z.number().int().positive().describe('Comment ID to update'),
+      text: z.string().min(1).describe('Replacement comment text (Markdown)'),
+    },
+    async ({ id, commentId, text }) =>
+      updateWorkItemCommentHandler({
+        id: id as number,
+        commentId: commentId as number,
+        text: text as string,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_delete_work_item_comment',
+    'Delete a work item discussion comment. Returns a receipt { workItemId, commentId, deleted }. Prefer az_update_work_item_comment when fixing content; delete only when the comment should be removed.',
+    {
+      id: z.number().int().positive().describe('Work item ID'),
+      commentId: z.number().int().positive().describe('Comment ID to delete'),
+    },
+    async ({ id, commentId }) =>
+      deleteWorkItemCommentHandler({
+        id: id as number,
+        commentId: commentId as number,
       }),
   );
 
@@ -260,7 +369,7 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
   registerTool(
     server,
     'az_list_pull_request_threads',
-    'Retrieve pull request comment threads with file/line anchors. Default status is active. Read-only — this tool does not reply or resolve.',
+    'Retrieve pull request comment threads with file/line anchors. Default status is active. Use az_reply_pull_request_thread and az_update_pull_request_thread to close the review loop after push.',
     {
       pullRequest: z
         .union([z.number().int().positive(), z.string().min(1)])
@@ -275,6 +384,181 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
       listPullRequestThreadsHandler({
         pullRequest: pullRequest as string | number,
         status: status as string | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_list_pull_requests',
+    'List pull requests by source/target branch (and optional repository/status). Use after push to find the PR for the current branch, then compare hashes.sourceCommit to local HEAD before reply/resolve. Prefer this over az_search_pull_requests when the need is branch-scoped.',
+    {
+      sourceRefName: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Source branch (bare name or refs/heads/...)'),
+      targetRefName: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Target branch (bare name or refs/heads/...)'),
+      repositoryId: z.string().min(1).optional().describe('Repository id or name'),
+      status: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('PR status: active (default), completed, abandoned, all'),
+      top: z.number().int().min(1).max(100).optional().describe('Max results (default 50, max 100)'),
+    },
+    async ({ sourceRefName, targetRefName, repositoryId, status, top }) =>
+      listPullRequestsHandler({
+        sourceRefName: sourceRefName as string | undefined,
+        targetRefName: targetRefName as string | undefined,
+        repositoryId: repositoryId as string | undefined,
+        status: status as string | undefined,
+        top: top as number | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_create_pull_request_thread',
+    'Create a new pull request review thread. Pass filePath + line for an inline comment on the right (new) file; omit both for a general PR discussion comment. Returns a receipt { pullRequestId, threadId, status, comment, filePath, line, headCommitId }. Use az_list_pull_request_threads to read existing threads; use az_reply_pull_request_thread to reply.',
+    {
+      pullRequest: z
+        .union([z.number().int().positive(), z.string().min(1)])
+        .describe('Pull request ID or Azure DevOps HTTPS URL'),
+      content: z.string().min(1).describe('Comment body'),
+      filePath: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Repo-relative file path for an inline comment (leading slash optional)'),
+      line: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe('1-based line on the right (new) file; required with filePath'),
+      status: z
+        .enum(PULL_REQUEST_THREAD_STATUS_OPTIONS)
+        .optional()
+        .describe('Thread status (default active)'),
+    },
+    async ({ pullRequest, content, filePath, line, status }) =>
+      createPullRequestThreadHandler({
+        pullRequest: pullRequest as string | number,
+        content: content as string,
+        filePath: filePath as string | undefined,
+        line: line as number | undefined,
+        status: status as (typeof PULL_REQUEST_THREAD_STATUS_OPTIONS)[number] | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_reply_pull_request_thread',
+    'Reply to a pull request review thread. Returns a receipt { pullRequestId, threadId, status, reply, headCommitId }. After push, verify headCommitId matches local HEAD, then call az_update_pull_request_thread with status fixed.',
+    {
+      pullRequest: z
+        .union([z.number().int().positive(), z.string().min(1)])
+        .describe('Pull request ID or Azure DevOps HTTPS URL'),
+      threadId: z.number().int().positive().describe('Thread id from az_list_pull_request_threads'),
+      content: z.string().min(1).describe('Reply text describing what changed'),
+    },
+    async ({ pullRequest, threadId, content }) =>
+      replyPullRequestThreadHandler({
+        pullRequest: pullRequest as string | number,
+        threadId: threadId as number,
+        content: content as string,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_update_pull_request_thread',
+    'Update a pull request thread status (fixed, wontfix, bydesign, closed, active, pending). Returns a receipt { pullRequestId, threadId, status, headCommitId }. Only mark fixed after push succeeds and headCommitId matches local HEAD.',
+    {
+      pullRequest: z
+        .union([z.number().int().positive(), z.string().min(1)])
+        .describe('Pull request ID or Azure DevOps HTTPS URL'),
+      threadId: z.number().int().positive().describe('Thread id from az_list_pull_request_threads'),
+      status: z
+        .enum(PULL_REQUEST_THREAD_STATUS_OPTIONS)
+        .describe('New thread status; use fixed after the fix is pushed'),
+    },
+    async ({ pullRequest, threadId, status }) =>
+      updatePullRequestThreadHandler({
+        pullRequest: pullRequest as string | number,
+        threadId: threadId as number,
+        status: status as (typeof PULL_REQUEST_THREAD_STATUS_OPTIONS)[number],
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_create_pull_request',
+    'Create a pull request in the configured Azure DevOps project. Returns a receipt { pullRequestId, url, title, sourceBranch, targetBranch, repositoryId, repositoryName, status }. Typical Staging workflow: push the release branch, then call with targetBranch Staging.',
+    {
+      repository: z
+        .string()
+        .min(1)
+        .describe('Repository name or GUID (e.g. TDG HRMS, TDG HRMS DB)'),
+      sourceBranch: z
+        .string()
+        .min(1)
+        .describe('Source branch (bare name or refs/heads/...)'),
+      targetBranch: z
+        .string()
+        .min(1)
+        .describe('Target branch (bare name or refs/heads/...). Often Staging for release packs.'),
+      title: z.string().min(1).describe('Pull request title'),
+      description: z.string().optional().describe('Optional pull request description (Markdown)'),
+      workItemIds: z
+        .array(z.number().int().positive())
+        .optional()
+        .describe('Optional work item IDs to link on create'),
+    },
+    async ({ repository, sourceBranch, targetBranch, title, description, workItemIds }) =>
+      createPullRequestHandler({
+        repository: repository as string,
+        sourceBranch: sourceBranch as string,
+        targetBranch: targetBranch as string,
+        title: title as string,
+        description: description as string | undefined,
+        workItemIds: workItemIds as number[] | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_update_pull_request_reviewers',
+    'Add or update pull request reviewers with required vs optional. Resolves displayName/email via identity search when id is omitted. Returns { pullRequestId, reviewers }. Pass id when a name is ambiguous.',
+    {
+      pullRequest: z
+        .union([z.number().int().positive(), z.string().min(1)])
+        .describe('Pull request ID or Azure DevOps HTTPS URL'),
+      reviewers: z
+        .array(
+          z.object({
+            id: z.string().min(1).optional().describe('Azure DevOps identity GUID when known'),
+            displayName: z.string().min(1).optional().describe('Display name for identity search'),
+            email: z.string().min(1).optional().describe('Email / unique name for identity search'),
+            isRequired: z.boolean().describe('true for required reviewer, false for optional'),
+          }),
+        )
+        .min(1)
+        .describe('Reviewers to add or update; each entry needs id, displayName, or email'),
+    },
+    async ({ pullRequest, reviewers }) =>
+      updatePullRequestReviewersHandler({
+        pullRequest: pullRequest as string | number,
+        reviewers: reviewers as Array<{
+          id?: string;
+          displayName?: string;
+          email?: string;
+          isRequired: boolean;
+        }>,
       }),
   );
 
@@ -377,6 +661,57 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
         return { content: [{ type: 'text', text: message }], isError: true };
       }
     },
+  );
+
+  registerTool(
+    server,
+    'az_list_iterations',
+    'List team sprint iterations. Omit timeframe to get the current sprint plus up to 5 recent past sprints (useful defaults for az_create_work_item / search). Pass timeframe current|past|future to filter.',
+    {
+      timeframe: z
+        .enum(['past', 'current', 'future'])
+        .optional()
+        .describe('Optional timeframe filter; default returns current + recent past'),
+      team: z.string().min(1).optional().describe('Team name; defaults to configured team context'),
+    },
+    async ({ timeframe, team }) =>
+      listIterationsHandler({
+        timeframe: timeframe as 'past' | 'current' | 'future' | undefined,
+        team: team as string | undefined,
+      }),
+  );
+
+  registerTool(
+    server,
+    'az_search_pull_requests',
+    'Search pull requests by work item ids, author identity ids, statuses, or date range. Prefer az_list_pull_requests when finding the PR for a source branch after push.',
+    {
+      workItemIds: z.string().min(1).optional().describe('Comma-separated work item IDs'),
+      authorIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('Creator identity GUIDs'),
+      statuses: z
+        .array(z.string().min(1))
+        .optional()
+        .describe('PR statuses: active, completed, abandoned'),
+      dateField: z.enum(['opened', 'merged']).optional().describe('Date field for dateFrom/dateTo'),
+      dateFrom: z.string().min(1).optional().describe('ISO date YYYY-MM-DD'),
+      dateTo: z.string().min(1).optional().describe('ISO date YYYY-MM-DD'),
+      titleContains: z.string().min(1).optional().describe('Substring match on linked work item title (work-item path)'),
+      skip: z.number().int().min(0).optional().describe('Offset for direct PR paging'),
+    },
+    async (args) =>
+      searchPullRequestsHandler({
+        workItemIds: args.workItemIds as string | undefined,
+        authorIds: args.authorIds as string[] | undefined,
+        statuses: args.statuses as string[] | undefined,
+        dateField: args.dateField as 'opened' | 'merged' | undefined,
+        dateFrom: args.dateFrom as string | undefined,
+        dateTo: args.dateTo as string | undefined,
+        titleContains: args.titleContains as string | undefined,
+        skip: args.skip as number | undefined,
+      }),
   );
 
   server.prompt(

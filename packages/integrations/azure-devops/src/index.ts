@@ -58,10 +58,29 @@ export type {
 	WorkItemSummary,
 	WorkItemTypeOption,
 	CreateWorkItemInput,
+	UpdateWorkItemInput,
+	AddWorkItemCommentResult,
+	UpdateWorkItemCommentResult,
+	DeleteWorkItemCommentResult,
+	WorkItemStateOption,
 	PullRequestThread,
 	PullRequestThreadComment,
+	PullRequestThreadStatusOption,
 	PullRequestThreadsRequest,
 	PullRequestThreadsResponse,
+	ReplyToPullRequestThreadRequest,
+	ReplyToPullRequestThreadResponse,
+	UpdatePullRequestThreadStatusRequest,
+	UpdatePullRequestThreadStatusResponse,
+	CreatePullRequestThreadRequest,
+	CreatePullRequestThreadResponse,
+	CreatePullRequestInput,
+	CreatePullRequestResult,
+	PullRequestReviewerUpdate,
+	UpdatePullRequestReviewersInput,
+	UpdatePullRequestReviewersResult,
+	ListPullRequestsFilter,
+	ListPullRequestsResult,
 	TeamIteration,
 	TeamIterationTimeframe,
 	TaskboardColumn,
@@ -73,6 +92,7 @@ export {
 	DEFAULT_PULL_REQUEST_SEARCH_STATUSES,
 	PULL_REQUEST_SEARCH_LIMIT,
 	PULL_REQUEST_STATUS_OPTIONS,
+	PULL_REQUEST_THREAD_STATUS_OPTIONS,
 	WORK_ITEM_STATE_OPTIONS,
 	WORK_ITEM_TYPE_OPTIONS,
 } from './types.js';
@@ -129,6 +149,7 @@ export {
 } from './catalog.js';
 export {
 	createWorkItem,
+	updateWorkItem,
 	getWorkItem,
 	getWorkItemHierarchyContext,
 	getWorkItemScheduleDates,
@@ -150,11 +171,24 @@ export {
 	WORK_ITEM_TDG_STATUS_FIELD,
 } from './work-items.js';
 export type { WorkItemScheduleDates } from './work-items.js';
-export { getWorkItemComments } from './work-item-comments.js';
+export {
+	getWorkItemComments,
+	addWorkItemComment,
+	updateWorkItemComment,
+	deleteWorkItemComment,
+} from './work-item-comments.js';
 export { getWorkItemSpecContext } from './work-item-spec-context.js';
 export { getWorkItemFieldRevisions } from './work-item-revisions.js';
 export { getWorkItemStateAges, getWorkItemStateEnteredAt } from './work-item-state-age.js';
-export { listPullRequestThreads } from './pull-request-threads.js';
+export {
+	createPullRequestThread,
+	listPullRequestThreads,
+	replyToPullRequestThread,
+	updatePullRequestThreadStatus,
+} from './pull-request-threads.js';
+export { listPullRequests, normalizeGitRefName } from './pull-request-list.js';
+export { createPullRequest } from './pull-request-create.js';
+export { updatePullRequestReviewers } from './pull-request-reviewers.js';
 export {
 	getIterationWorkItems,
 	listProjectIterations,

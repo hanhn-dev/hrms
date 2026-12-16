@@ -14,6 +14,7 @@ import { extractInlineImages, htmlToMarkdown } from './html-to-text.js';
 import { parseAcceptanceCriteria } from './parse-acceptance-criteria.js';
 import {
   CREATE_WORK_ITEM_DEFAULTS,
+  WORK_ITEM_STATE_OPTIONS,
   WORK_ITEM_TYPE_OPTIONS,
   type AzureDevOpsConfig,
   type CreateWorkItemInput,
@@ -22,6 +23,7 @@ import {
   type MultiWorkItemRequest,
   type PullRequestLookupIssue,
   type SearchWorkItemsFilter,
+  type UpdateWorkItemInput,
   type WorkItem,
   type WorkItemAttachment,
   type WorkItemBatchResult,
@@ -871,6 +873,115 @@ export async function createWorkItem(
   }
 
   return getWorkItem(client, createdId);
+}
+
+function resolveWorkItemState(state: string): string {
+  const trimmed = state.trim();
+  if (trimmed.length === 0) {
+    throw new Error('Work item state must be non-empty');
+  }
+  if ((WORK_ITEM_STATE_OPTIONS as readonly string[]).includes(trimmed)) {
+    return trimmed;
+  }
+  throw new Error(
+    `Unsupported work item state: ${trimmed}. Expected one of: ${WORK_ITEM_STATE_OPTIONS.join(', ')}`,
+  );
+}
+
+function buildUpdateWorkItemPatch(input: UpdateWorkItemInput): WorkItemPatchOperation[] {
+  const document: WorkItemPatchOperation[] = [];
+
+  if (input.title !== undefined) {
+    const title = input.title.trim();
+    if (title.length === 0) {
+      throw new Error('Work item title must be non-empty when provided');
+    }
+    addFieldPatch(document, 'System.Title', title);
+  }
+  if (input.state !== undefined) {
+    addFieldPatch(document, 'System.State', resolveWorkItemState(input.state));
+  }
+  if (input.assignedTo !== undefined) {
+    const assignedTo = input.assignedTo.trim();
+    if (assignedTo.length === 0) {
+      throw new Error('assignedTo must be non-empty when provided');
+    }
+    addFieldPatch(document, 'System.AssignedTo', assignedTo);
+  }
+  if (input.areaPath !== undefined) {
+    const areaPath = input.areaPath.trim();
+    if (areaPath.length === 0) {
+      throw new Error('areaPath must be non-empty when provided');
+    }
+    addFieldPatch(document, 'System.AreaPath', areaPath);
+  }
+  if (input.iterationPath !== undefined) {
+    const iterationPath = input.iterationPath.trim();
+    if (iterationPath.length === 0) {
+      throw new Error('iterationPath must be non-empty when provided');
+    }
+    addFieldPatch(document, 'System.IterationPath', iterationPath);
+  }
+  if (input.description !== undefined) {
+    addFieldPatch(document, 'System.Description', textToWorkItemHtml(input.description));
+  }
+  if (input.acceptanceCriteria !== undefined) {
+    addFieldPatch(
+      document,
+      'Microsoft.VSTS.Common.AcceptanceCriteria',
+      textToWorkItemHtml(input.acceptanceCriteria),
+    );
+  }
+  if (input.priority !== undefined) {
+    if (!Number.isFinite(input.priority) || input.priority < 1 || input.priority > 4) {
+      throw new Error('Work item priority must be an integer from 1 to 4');
+    }
+    addFieldPatch(document, 'Microsoft.VSTS.Common.Priority', Math.trunc(input.priority));
+  }
+  if (input.tags !== undefined) {
+    const tags = input.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0);
+    addFieldPatch(document, 'System.Tags', tags.join('; '));
+  }
+
+  if (document.length === 0) {
+    throw new Error('updateWorkItem requires at least one field to change');
+  }
+
+  return document;
+}
+
+/**
+ * Updates an existing work item via WIT JSON Patch, then returns the mapped investigation packet.
+ */
+export async function updateWorkItem(
+  client: AzureDevOpsClient,
+  input: UpdateWorkItemInput,
+  config: AzureDevOpsConfig,
+): Promise<WorkItem> {
+  if (!Number.isInteger(input.id) || input.id <= 0) {
+    throw new Error('Work item id must be a positive integer');
+  }
+
+  const document = buildUpdateWorkItemPatch(input);
+  const project = (input.project ?? config.project).trim();
+  const witApi = await client.getWorkItemTrackingApi();
+
+  try {
+    await witApi.updateWorkItem(
+      undefined,
+      document,
+      input.id,
+      project.length > 0 ? project : undefined,
+      undefined,
+      undefined,
+      undefined,
+      WorkItemExpand.Relations,
+    );
+  } catch (error) {
+    throw new Error(`Azure DevOps API error: ${getAzureDevOpsErrorMessage(error)}`);
+  }
+
+  return getWorkItem(client, input.id);
 }
 
 export async function listWorkItems(

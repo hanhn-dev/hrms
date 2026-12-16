@@ -147,8 +147,35 @@ export class AzureDevOpsClient {
   }
 
   async postJson(url: string, body: unknown): Promise<unknown> {
+    return this.sendJson('POST', url, body);
+  }
+
+  async patchJson(url: string, body: unknown): Promise<unknown> {
+    return this.sendJson('PATCH', url, body);
+  }
+
+  async deleteJson(url: string): Promise<void> {
     const response = await fetch(url, {
-      method: 'POST',
+      method: 'DELETE',
+      signal: AbortSignal.timeout(AZURE_DEVOPS_REQUEST_TIMEOUT_MS),
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Basic ${Buffer.from(`:${this.config.token}`).toString('base64')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Azure DevOps request failed (${response.status})`);
+    }
+  }
+
+  private async sendJson(
+    method: 'POST' | 'PATCH',
+    url: string,
+    body: unknown,
+  ): Promise<unknown> {
+    const response = await fetch(url, {
+      method,
       signal: AbortSignal.timeout(AZURE_DEVOPS_REQUEST_TIMEOUT_MS),
       headers: {
         Accept: 'application/json',

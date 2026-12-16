@@ -21,6 +21,7 @@ import {
   queryWorkItems,
   searchWorkItems,
   textToWorkItemHtml,
+  updateWorkItem,
   WORK_ITEM_TDG_STATUS_FIELD,
 } from '../work-items.js';
 
@@ -36,6 +37,7 @@ const mockWitApi = {
   queryByWiql: vi.fn(),
   getWorkItems: vi.fn(),
   createWorkItem: vi.fn(),
+  updateWorkItem: vi.fn(),
 };
 
 const mockClient = {
@@ -1374,6 +1376,60 @@ describe('createWorkItem', () => {
     await expect(createWorkItem(mockClient, { title: 'x' }, mockConfig)).rejects.toThrow(
       'Azure DevOps API error',
     );
+  });
+});
+
+describe('updateWorkItem', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockWitApi.updateWorkItem.mockResolvedValue({ id: 1234 });
+    mockWitApi.getWorkItem.mockResolvedValue({
+      ...rawWorkItem,
+      fields: {
+        ...rawWorkItem.fields,
+        'System.State': 'Resolved',
+        'System.Title': 'Updated title',
+      },
+      relations: [],
+    });
+    vi.mocked(mockClient.getAttachmentMetadata).mockResolvedValue({
+      contentType: 'image/png',
+      size: 2048,
+    });
+  });
+
+  it('patches state and title then returns the mapped work item', async () => {
+    const result = await updateWorkItem(
+      mockClient,
+      { id: 1234, state: 'Resolved', title: 'Updated title' },
+      mockConfig,
+    );
+
+    expect(mockWitApi.updateWorkItem).toHaveBeenCalledWith(
+      undefined,
+      expect.arrayContaining([
+        { op: 'add', path: '/fields/System.Title', value: 'Updated title' },
+        { op: 'add', path: '/fields/System.State', value: 'Resolved' },
+      ]),
+      1234,
+      'MyProject',
+      undefined,
+      undefined,
+      undefined,
+      WorkItemExpand.Relations,
+    );
+    expect(result.id).toBe(1234);
+    expect(result.state).toBe('Resolved');
+    expect(result.title).toBe('Updated title');
+  });
+
+  it('rejects empty patch and unsupported state', async () => {
+    await expect(updateWorkItem(mockClient, { id: 1234 }, mockConfig)).rejects.toThrow(
+      'at least one field',
+    );
+    await expect(
+      updateWorkItem(mockClient, { id: 1234, state: 'Removed' }, mockConfig),
+    ).rejects.toThrow('Unsupported work item state');
   });
 });
 

@@ -5,7 +5,12 @@ import {
 } from 'azure-devops-node-api/interfaces/WorkItemTrackingInterfaces.js';
 import type { AzureDevOpsClient } from '../client.js';
 import type { AzureDevOpsConfig } from '../types.js';
-import { getWorkItemComments } from '../work-item-comments.js';
+import {
+  addWorkItemComment,
+  deleteWorkItemComment,
+  getWorkItemComments,
+  updateWorkItemComment,
+} from '../work-item-comments.js';
 
 const mockConfig: AzureDevOpsConfig = {
   orgUrl: 'https://dev.azure.com/myorg',
@@ -20,6 +25,9 @@ const mockWitApi = {
 const mockClient = {
   config: mockConfig,
   getWorkItemTrackingApi: vi.fn().mockResolvedValue(mockWitApi),
+  postJson: vi.fn(),
+  patchJson: vi.fn(),
+  deleteJson: vi.fn(),
 } as unknown as AzureDevOpsClient;
 
 describe('getWorkItemComments', () => {
@@ -122,5 +130,89 @@ describe('getWorkItemComments', () => {
     const result = await getWorkItemComments(mockClient, 1234);
     expect(result.hasMore).toBe(false);
     expect(result.comments).toEqual([]);
+  });
+});
+
+describe('addWorkItemComment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('posts markdown via the format-aware comments API', async () => {
+    vi.mocked(mockClient.postJson).mockResolvedValue({
+      id: 55,
+      text: 'Fixed in PR #42 @ deadbeef',
+      format: 'markdown',
+    });
+
+    const result = await addWorkItemComment(mockClient, 1234, 'Fixed in PR #42 @ deadbeef');
+
+    expect(mockClient.postJson).toHaveBeenCalledWith(
+      'https://dev.azure.com/myorg/MyProject/_apis/wit/workItems/1234/comments?format=markdown&api-version=7.1-preview.4',
+      { text: 'Fixed in PR #42 @ deadbeef' },
+    );
+    expect(result).toEqual({
+      workItemId: 1234,
+      commentId: 55,
+      text: 'Fixed in PR #42 @ deadbeef',
+    });
+  });
+
+  it('rejects empty text', async () => {
+    await expect(addWorkItemComment(mockClient, 1234, '  ')).rejects.toThrow('Comment text is required');
+  });
+});
+
+describe('updateWorkItemComment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('patches markdown via the format-aware comments API', async () => {
+    vi.mocked(mockClient.patchJson).mockResolvedValue({
+      id: 55,
+      text: '## Team briefing\n\nUpdated',
+      format: 'markdown',
+    });
+
+    const result = await updateWorkItemComment(
+      mockClient,
+      1234,
+      55,
+      '## Team briefing\n\nUpdated',
+    );
+
+    expect(mockClient.patchJson).toHaveBeenCalledWith(
+      'https://dev.azure.com/myorg/MyProject/_apis/wit/workItems/1234/comments/55?format=markdown&api-version=7.1-preview.4',
+      { text: '## Team briefing\n\nUpdated' },
+    );
+    expect(result).toEqual({
+      workItemId: 1234,
+      commentId: 55,
+      text: '## Team briefing\n\nUpdated',
+    });
+  });
+
+  it('rejects invalid comment id', async () => {
+    await expect(updateWorkItemComment(mockClient, 1234, 0, 'x')).rejects.toThrow(
+      'Comment id must be a positive integer',
+    );
+  });
+});
+
+describe('deleteWorkItemComment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('deletes via the comments API and returns a receipt', async () => {
+    vi.mocked(mockClient.deleteJson).mockResolvedValue(undefined);
+
+    const result = await deleteWorkItemComment(mockClient, 1234, 55);
+
+    expect(mockClient.deleteJson).toHaveBeenCalledWith(
+      'https://dev.azure.com/myorg/MyProject/_apis/wit/workItems/1234/comments/55?api-version=7.1-preview.4',
+    );
+    expect(result).toEqual({ workItemId: 1234, commentId: 55, deleted: true });
   });
 });

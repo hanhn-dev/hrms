@@ -547,6 +547,150 @@ export interface PullRequestThreadsResponse {
   readonly threads: readonly PullRequestThread[];
 }
 
+export const PULL_REQUEST_THREAD_STATUS_OPTIONS = [
+  'active',
+  'fixed',
+  'wontfix',
+  'closed',
+  'bydesign',
+  'pending',
+] as const;
+export type PullRequestThreadStatusOption = (typeof PULL_REQUEST_THREAD_STATUS_OPTIONS)[number];
+
+export interface ReplyToPullRequestThreadRequest {
+  readonly pullRequest: string | number;
+  readonly threadId: number;
+  readonly content: string;
+}
+
+export interface ReplyToPullRequestThreadResponse {
+  readonly pullRequestId: number;
+  readonly threadId: number;
+  readonly status: string;
+  readonly reply: {
+    readonly id: number;
+    readonly content: string;
+  };
+  readonly headCommitId: string | null;
+}
+
+export interface UpdatePullRequestThreadStatusRequest {
+  readonly pullRequest: string | number;
+  readonly threadId: number;
+  readonly status: PullRequestThreadStatusOption;
+}
+
+export interface UpdatePullRequestThreadStatusResponse {
+  readonly pullRequestId: number;
+  readonly threadId: number;
+  readonly status: string;
+  readonly headCommitId: string | null;
+}
+
+export interface CreatePullRequestThreadRequest {
+  readonly pullRequest: string | number;
+  readonly content: string;
+  readonly filePath?: string;
+  readonly line?: number;
+  readonly status?: PullRequestThreadStatusOption;
+}
+
+export interface CreatePullRequestThreadResponse {
+  readonly pullRequestId: number;
+  readonly threadId: number;
+  readonly status: string;
+  readonly comment: {
+    readonly id: number;
+    readonly content: string;
+  };
+  readonly filePath: string | null;
+  readonly line: number | null;
+  readonly headCommitId: string | null;
+}
+
+export interface ListPullRequestsFilter {
+  readonly repositoryId?: string;
+  readonly sourceRefName?: string;
+  readonly targetRefName?: string;
+  readonly status?: string;
+  readonly top?: number;
+}
+
+export interface ListPullRequestsResult {
+  readonly results: readonly PullRequestCandidate[];
+  readonly truncated: boolean;
+}
+
+export interface CreatePullRequestInput {
+  readonly repository: string;
+  readonly sourceBranch: string;
+  readonly targetBranch: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly workItemIds?: readonly number[];
+}
+
+export interface CreatePullRequestResult {
+  readonly pullRequestId: number;
+  readonly url: string;
+  readonly title: string;
+  readonly sourceBranch: string;
+  readonly targetBranch: string;
+  readonly repositoryId: string;
+  readonly repositoryName: string | null;
+  readonly status: string;
+}
+
+export interface PullRequestReviewerUpdate {
+  /** Azure DevOps identity GUID when already known. */
+  readonly id?: string;
+  /** Display name used with searchIdentities when id is omitted. */
+  readonly displayName?: string;
+  /** Email / unique name used with searchIdentities when id is omitted. */
+  readonly email?: string;
+  readonly isRequired: boolean;
+}
+
+export interface UpdatePullRequestReviewersInput {
+  readonly pullRequest: string | number;
+  readonly reviewers: readonly PullRequestReviewerUpdate[];
+}
+
+export interface UpdatePullRequestReviewersResult {
+  readonly pullRequestId: number;
+  readonly reviewers: readonly PullRequestReviewer[];
+}
+
+export type WorkItemStateOption = (typeof WORK_ITEM_STATE_OPTIONS)[number];
+
+export interface UpdateWorkItemInput {
+  readonly id: number;
+  readonly title?: string;
+  readonly state?: string;
+  readonly assignedTo?: string;
+  readonly areaPath?: string;
+  readonly iterationPath?: string;
+  readonly tags?: readonly string[];
+  readonly priority?: number;
+  readonly description?: string;
+  readonly acceptanceCriteria?: string;
+  readonly project?: string;
+}
+
+export interface AddWorkItemCommentResult {
+  readonly workItemId: number;
+  readonly commentId: number;
+  readonly text: string;
+}
+
+export type UpdateWorkItemCommentResult = AddWorkItemCommentResult;
+
+export interface DeleteWorkItemCommentResult {
+  readonly workItemId: number;
+  readonly commentId: number;
+  readonly deleted: true;
+}
+
 export interface WorkItemHierarchyContextOmission {
   readonly kind: 'work_item' | 'attachment';
   readonly workItemId: number;
