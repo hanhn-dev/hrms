@@ -12,10 +12,24 @@ export default defineConfig({
     '@hrms/database-inspector': fileURLToPath(
       new URL('../../packages/integrations/database-inspector/src/index.ts', import.meta.url),
     ),
+    '@hrms/error-trace': fileURLToPath(
+      new URL('../../packages/error-trace/src/index.ts', import.meta.url),
+    ),
   },
   clean: true,
   deps: {
-    neverBundle: ['mssql', 'mysql2', 'pg', 'oracledb'],
+    onlyBundle: false,
+    alwaysBundle: ['@hrms/database-inspector', '@hrms/error-trace'],
+    neverBundle: [
+      'mssql',
+      'mysql2',
+      'pg',
+      'oracledb',
+      '@prisma/client',
+      '@prisma/adapter-mssql',
+      'tedious',
+      '@hrms/db',
+    ],
   },
   dts: false,
   fixedExtension: false,

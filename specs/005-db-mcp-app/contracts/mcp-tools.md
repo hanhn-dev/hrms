@@ -267,3 +267,17 @@ The MCP server declares tool capability support only.
 ```
 
 No MCP resources are planned for v1 because the requested workflows are tool-driven and do not require separate resource attachment semantics.
+
+---
+
+### `db_trace_error`
+
+Trace a client error message via catalog → local scan → live SP text. Returns origin, condition, preconditions, reproduce plan, recipe, and feature routing.
+
+### `db_preview_error_setup`
+
+Preview Replica→DEV repro pack setup for a traced hit. Requires `DB_MCP_ALLOW_ERROR_SETUP=true` (DEV MCP only). Returns confirm token + preview rows + subject card.
+
+### `db_apply_error_setup`
+
+Apply the confirm token from `db_preview_error_setup` on DEV.

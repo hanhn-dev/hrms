@@ -1,0 +1,29 @@
+{
+  "name": "az-webhook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsdown",
+    "predev": "node scripts/ensure-env.mjs",
+    "dev": "node scripts/start.mjs",
+    "prestart": "node scripts/ensure-env.mjs",
+    "start": "node --env-file=.env dist/index.js",
+    "start:all": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@hrms/eslint-config": "*",
+    "@hrms/typescript-config": "*",
+    "@types/node": "^26.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}

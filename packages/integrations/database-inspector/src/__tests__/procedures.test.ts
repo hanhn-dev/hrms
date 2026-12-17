@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { executeStoredProcedure, getStoredProcedureDependencies, getStoredProcedureScript } from '../procedures.js';
+import { searchStoredProcedureText } from '../search-procedure-text.js';
 import { createSqliteTestDatabase, type SqliteTestDatabase } from './sqliteTestDb.js';
 
 describe('stored procedure services', () => {
@@ -78,5 +79,18 @@ describe('stored procedure services', () => {
     expect(result.error).toContain('not implemented for sqlite');
     expect(result.recordsets).toBeNull();
     expect(result.boundParameters).toEqual([]);
+  });
+
+  it('returns an empty unsupported search for SQLite', async () => {
+    const db = createSqliteTestDatabase('PRAGMA foreign_keys = ON;');
+    databases.push(db);
+
+    const result = await searchStoredProcedureText(db.config, {
+      query: 'could not process',
+      limit: 10,
+    });
+
+    expect(result.matches).toEqual([]);
+    expect(result.warnings[0]).toContain('not implemented for sqlite');
   });
 });

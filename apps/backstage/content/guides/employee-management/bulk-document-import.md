@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-11-09
+last-analyzed: 2026-12-16
 menu: Employee Management
 submenu: Bulk Document Import
 ---
@@ -94,7 +94,7 @@ No React screen and no `PageMethod` or Core API route implement this form. Organ
 | Load | `CommonUtil.LogActivity` from `DocumentBulkImport.aspx.cs:45` → `ActivityHelper.LogActivity` (`ActivityHelper.cs:32`) | `Sp_InsertActivityLog` |
 | Load / after submit / after delete / grid need-data | `EmployeeDal.getBulkUploadDocuments` (`EmployeeDAL.cs:1468`) from `DocumentBulkImport.aspx.cs:476` | `SP_AdminEMP_GetBulkUploadFile` |
 | Load category combo | `MasterSetupHelper.GetAttachmentCategorys` (`MasterSetupHelper.cs:37`) → `CommonDAL.GetAttachmentCategorys` (`CommonDAL.cs:402`) from `DocumentBulkImport.aspx.cs:464` | `SP_GetAttachmentCategory` |
-| Org combo (global access control) | `WebCommon.GetGlobalAccessEmployerList` (`Web.Common.cs:547`) → `DBHelper.GetGlobalAccessEmployerList` (`DBHelper.cs:3195`) from `ucGlobalAccessEmployer.ascx.cs:251` | `SP_GetGlobalAccessEmployerList` |
+| Org combo (global access control) | `WebCommon.GetGlobalAccessEmployerList` (`Web.Common.cs:547`) → `DBHelper.GetGlobalAccessEmployerList` (`DBHelper.cs:3199`) from `ucGlobalAccessEmployer.ascx.cs` | `SP_GetGlobalAccessEmployerList` |
 | Submit / Reset visibility | `WebCommonTab.GetTabsByMenu` (`Web.Common.Tab.cs:59`) from `DocumentBulkImport.aspx.cs:245` | Session only (`TAB_BY_ROLE` / `TAB_BY_USER`) — no procedure on this postback |
 | Submit | `EmployeeDal.InsertEmployeeDocumentBulkUpload` (`EmployeeDAL.cs:1425`) from `DocumentBulkImport.aspx.cs:95` | `SP_Insert_BulkUploadFile` (hard-coded string; TVP `BulkUploadType`) |
 | Grid DeleteFile | `EmployeeDal.DeleteBulkUploadedFile` (`EmployeeDAL.cs:1456`) from `DocumentBulkImport.aspx.cs:158` | `SP_AdminEMP_DelBulkUploadFile` |
@@ -113,19 +113,18 @@ Template download is a file response from `HRMSConstants.URLs.URL_DOCUMENT_TEMPL
 
 ## Stored procedures & tables involved
 
-Delete and get use `ConstantStoredProcedure.SP_Delete_BulkUploadFile` / `SP_Get_BulkUploadFile`, which resolve to `SP_AdminEMP_DelBulkUploadFile` and `SP_AdminEMP_GetBulkUploadFile` (`DBConstant.cs:1242–1243`). Insert uses the literal name `SP_Insert_BulkUploadFile`. Sibling scripts `SP_Delete_BulkUploadFile.sql` and `SP_Get_BulkUploadFile.sql` exist; this page’s DAL does not call those names. The scheduler’s pending-master path uses `SP_Get_BulkUploadFile` instead.
+Delete and get use `ConstantStoredProcedure.SP_Delete_BulkUploadFile` / `SP_Get_BulkUploadFile`, which resolve to `SP_AdminEMP_DelBulkUploadFile` and `SP_AdminEMP_GetBulkUploadFile` (`DBConstant.cs:1244–1245`). Insert uses the literal name `SP_Insert_BulkUploadFile`. Sibling scripts `SP_Delete_BulkUploadFile.sql` and `SP_Get_BulkUploadFile.sql` exist; this page’s DAL does not call those names. The scheduler’s pending-master path uses `SP_Get_BulkUploadFile` instead.
 
-| Object | Script | Purpose |
-|---|---|---|
-| `SP_Insert_BulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Insert_BulkUploadFile.sql` | Insert Pending batch and detail rows from TVP |
-| `SP_AdminEMP_GetBulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_AdminEMP_GetBulkUploadFile.sql` | List batches for employer, or detail rows for one BulkId |
-| `SP_AdminEMP_DelBulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_AdminEMP_DelBulkUploadFile.sql` | Hard-delete Pending batch and its details |
-| `SP_GetAttachmentCategory` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetAttachmentCategory.sql` | Category combo for the employer |
-| `Sp_InsertActivityLog` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_InsertActivityLog.sql` | Activity row on page open |
-| `SP_GetGlobalAccessEmployerList` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetGlobalAccessEmployerList.sql` | Organisation combo for global-access users |
-| `BulkUploadType` | `HRMS-DATABASE/HRMS/UDT/BulkUploadType.sql` | TVP columns `EmploymentNumber`, `EmpName`, `DisplayName` |
-
-`TBulkUpload`, `TBulkUploadDetail`, and `TAttachmentCategory` are summarized in `llm-wiki/reference/tables/hrms.md`.
+| Object | Script | Purpose | llm-wiki |
+|---|---|---|---|
+| `SP_Insert_BulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Insert_BulkUploadFile.sql` | Insert Pending batch and detail rows from TVP | — |
+| `SP_AdminEMP_GetBulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_AdminEMP_GetBulkUploadFile.sql` | List batches for employer, or detail rows for one BulkId | — |
+| `SP_AdminEMP_DelBulkUploadFile` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_AdminEMP_DelBulkUploadFile.sql` | Hard-delete Pending batch and its details | — |
+| `SP_GetAttachmentCategory` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetAttachmentCategory.sql` | Category combo for the employer | — |
+| `Sp_InsertActivityLog` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_InsertActivityLog.sql` | Activity row on page open | — |
+| `SP_GetGlobalAccessEmployerList` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetGlobalAccessEmployerList.sql` | Organisation combo for global-access users | — |
+| `BulkUploadType` | `HRMS-DATABASE/HRMS/UDT/BulkUploadType.sql` | TVP columns `EmploymentNumber`, `EmpName`, `DisplayName` | — |
+| `TBulkUpload` / `TBulkUploadDetail` / `TAttachmentCategory` | `HRMS-DATABASE/HRMS/TABLES/…` | Batch, detail, category | `llm-wiki/reference/tables/hrms.md` |
 
 ## Table relationships
 
@@ -148,6 +147,7 @@ erDiagram
 - Sibling procedures `SP_Get_BulkUploadFile` and `SP_Delete_BulkUploadFile` remain in the database tree. The page uses the `SP_AdminEMP_*` names for get/delete; the scheduler pending-master path uses `SP_Get_BulkUploadFile`.
 - A separate Bulk Upload Scheduler path (`BulkDocumentImportTemplate` → `Sp_InsertSSIS_Temp_BulkDocumentImportTemplate` / `SP_Validate_BulkDocumentImportDetails` / `uspProcessBulkDocumentImportData`) is a different feature surface and is not called from `DocumentBulkImport.aspx`.
 - Tab permission reads session caches only on this page; those caches are loaded elsewhere at login.
+- TDG HRMS DB checkout has no on-disk `llm-wiki/`; table blurbs were taken from the Backstage mirror `apps/backstage/content/llm-wiki/reference/tables/hrms.md`.
 
 ## Reference
 
@@ -163,7 +163,6 @@ Confidence is medium. The postback → DAL → inventoried procedure names and t
 - `HRMS.Shared/HRMS.DataAccessLayer/DBConstant.cs`
 - `HRMS.Shared/HRMS.DataAccessLayer/DBHelper.cs`
 - `HRMS.Shared/HRMS.BusinessLayer/MasterSetupHelper.cs`
-- `HRMS.Shared/HRMS.Common/Common.cs`
 - `HRMS.Shared/TDG.ActivityAuditLog/DAL/ActivityHelper.cs`
 - `HRMS.Web/HRMS.Web/Common/Web.Common.cs`
 - `HRMS.Web/HRMS.Web/Common/Web.Common.Tab.cs`
@@ -184,4 +183,4 @@ Confidence is medium. The postback → DAL → inventoried procedure names and t
 - `HRMS-DATABASE/HRMS/TABLES/TBulkUpload.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TBulkUploadDetail.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TAttachmentCategory.sql`
-- `llm-wiki/reference/tables/hrms.md`
+- `llm-wiki/reference/tables/hrms.md` (via Backstage mirror)

@@ -43,7 +43,7 @@ features/employer/roles/roles-screen.tsx
 
 | Folder | Served at | Edit how |
 |---|---|---|
-| `content/guides/<menu-folder>/<slug>.md` | `/docs/guides/<menu-folder>/<slug>` | `/document-feature` (freeze previous date first) or Admin-approved in-app proposal |
+| `content/guides/<menu-folder>/<slug>.md` | `/docs/guides/<menu-folder>/<slug>` | `/document-feature` (one feature), `/sync-hrms-docs` (batch inventory or `--since`), or Admin-approved in-app proposal |
 | `content/guides/<menu-folder>/<slug>/YYYY-MM-DD.md` | `/docs/guides/<menu-folder>/<slug>/YYYY-MM-DD` | Immutable snapshot — do not edit |
 | `content/guides/_proposals/` | Admin queue only | In-app Edit; gitignored |
 | `content/llm-wiki/**` | `/wiki/<path>` | `/sync-llm-wiki` (mirror). `/track-db-updates` may patch pages contradicted by this run's SQL delta |

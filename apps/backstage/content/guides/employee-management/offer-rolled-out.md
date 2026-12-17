@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-11-09
+last-analyzed: 2026-12-16
 menu: Employee Management
 submenu: Offer Rolled Out
 ---
@@ -9,7 +9,7 @@ submenu: Offer Rolled Out
 
 ## Overview
 
-An HR user opens **Employee Management → Offer Rolled Out** when they need to add a candidate who was never on a requisition shortlist, prepare an offer letter, send that offer through the **DirectCandidate** workflow, and eventually email the letter to the candidate. The left-nav item (MenuId **301**) loads a React shell titled Offer Rolled Out. The user works a grid of direct-added candidates, opens an add/edit form, generates a PDF offer from a document template, sends the row for multi-level review, and after final approval shares the letter by email.
+An HR user opens **Employee Management → Offer Rolled Out** when they need to add a candidate who was never on a requisition shortlist, prepare an offer letter, send that offer through the **DirectCandidate** workflow, and eventually email the letter to the candidate. Live DEV `TMenuDetails` MenuId **301** uses NavigateURL `/HRM/CandidateManagement_React/AddCandidate.aspx` (`PageName` `AddCandidate.aspx`, `MenuName` Offer Rolled Out). The user works a grid of direct-added candidates, opens an add/edit form, generates a PDF offer from a document template, sends the row for multi-level review, and after final approval shares the letter by email.
 
 **Who's involved:**
 
@@ -17,9 +17,9 @@ An HR user opens **Employee Management → Offer Rolled Out** when they need to 
 - **Workflow approver** (role rows on `TWorkflowDetails` for page title `DirectCandidate`) — opens the approve/reject shell (often from a notification deep link) and comments while approving or rejecting.
 - **Global-access user** (`IsGlobalAccess = Y`) — organisation multi-select so the grid can span employers.
 
-Live DEV `tMenuDetails` for MenuId **301** (all 215 employer rows) uses NavigateURL `/HRM/CandidateManagement_React/AddCandidate.aspx` (`PageName` `AddCandidate.aspx`). That matches seed DML `63712_DML_Offer Rolled Out Menu.sql` and `AddCandidate.aspx.cs` activity `CandidateManagementOfferRolledOut`. The older WebForms `Recruitment/OfferLetterApproval.aspx` and React `Recruitment_React/OfferLetterApproval_New.aspx` are **not** this menu item; they serve recruitment offer-letter approval from notifications.
+That NavigateURL matches seed DML for the Offer Rolled Out menu and `AddCandidate.aspx.cs` activity `CandidateManagementOfferRolledOut`. The older WebForms `Recruitment/OfferLetterApproval.aspx` and React `Recruitment_React/OfferLetterApproval_New.aspx` are **not** this menu item; they serve recruitment offer-letter approval from notifications.
 
-There is **no** `llm-wiki/domain` lifecycle page for this screen. Table one-liners for `TMAddCandidate`, `TRRSCandidate`, and `TRequestWorkflows` live in `llm-wiki/reference/tables/hrms.md`. Approval routing reuses the shared pattern in `llm-wiki/domain/approval-workflow.md`. This guide is the application call chain those catalogs do not cover.
+There is **no** `llm-wiki/domain` lifecycle page for this screen. Table one-liners for `TMAddCandidate`, `TRRSCandidate`, and `TRequestWorkflows` live in `content/llm-wiki/reference/tables/hrms.md`. Approval routing reuses the shared pattern in `content/llm-wiki/domain/approval-workflow.md`. This guide is the application call chain those catalogs do not cover.
 
 Sibling left-nav work under Employee Management (for example Pre-Onboarding Candidate) is separate. Recruitment dashboards and **Recruitment → Notifications** may deep-link into approve/reject or offer screens; they are not this menu entry.
 
@@ -128,12 +128,12 @@ Live menu **301** points only at the Add Candidate React shell. Approve/reject i
 | Approval history on view | `candidateManagementDAL.js:172-179` `GetApproveRejectDetails` | `SP_GetCandidateApproveRejectDetails` |
 | Template mandatory flag | `candidateManagementDAL.js:186-191` `GetEmployerDetails` | `SP_OfferRolled_GetEmployerDetails` |
 | Global org list | `candidateManagementDAL.js:16-21` `GetGlobalAccessEmployerList` | `SP_GetGlobalAccessEmployerList` |
-| Generate offer PDF | `candidateManagementController.js:253+` / DAL `198-209`, `219-228`, `293-304`, `315-329`, `238-283` | `SP_GetHeaderFooterForOfferLetter`, `SP_CM_GetEmailTemplatesDocumentPath`, `SP_RRS_GetTempDocForEmailNotification`, `USP_RRS_ESS_GetTempDocForEmailNotification`, `Sp_RRS_UpdateCandidateOffer` → `USP_TCTC_SaveUpdate`, `USP_TCandidateMileStoneComments_Save` |
+| Generate offer PDF | `candidateManagementController.js` / DAL `209`, `228`, `304`, `329`, `238-283` | `SP_GetHeaderFooterForOfferLetter`, `SP_CM_GetEmailTemplatesDocumentPath`, `SP_RRS_GetTempDocForEmailNotification`, `USP_RRS_ESS_GetTempDocForEmailNotification`, `Sp_RRS_UpdateCandidateOffer` → `USP_TCTC_SaveUpdate`, `USP_TCandidateMileStoneComments_Save` |
 | Email offer to candidate | `candidateManagementDAL.js:128-141` `SendOfferLetterToCandidate` | `SP_SendEmail` |
-| Workflow exists check (UI) | `recruitmentDAL.js:172` | `SP_CM_GetWorkflowTreeXmlDetailsByPageTitle` |
-| Document path / templates (UI) | `recruitmentDAL.js:1019`, `4746`, `10532` | `SP_CM_GetEmailTemplatesDocumentPath`, `SP_RRS_GetDocTemplate`, `SP_AdminRM_GetDocTemplates` |
+| Workflow exists check (UI) | `recruitmentDAL.js` | `SP_CM_GetWorkflowTreeXmlDetailsByPageTitle` |
+| Document path / templates (UI) | `recruitmentDAL.js` | `SP_CM_GetEmailTemplatesDocumentPath`, `SP_RRS_GetDocTemplate`, `SP_AdminRM_GetDocTemplates` |
 
-Legacy .NET mirrors for pending/approve also exist in `HRMS.Shared/HRMS.DataAccessLayer/Recruitment/AddCandidateDAL.cs` (`SP_GetPendingOfferRolledOut`, `Sp_ApproveRejectOfferRolledOut`); the React Offer Rolled Out shell uses the Node `/candidate` routes above.
+Legacy .NET mirrors for pending/approve also exist in `HRMS.Shared/HRMS.DataAccessLayer/Recruitment/AddCandidateDAL.cs` (`SP_GetPendingOfferRolledOut`, `Sp_ApproveRejectOfferRolledOut`); the React Offer Rolled Out shell uses the Node `/candidate` routes above. Controllers now take the logged-in employee from JWT `req.EID` for list/submit paths (`candidateManagementController.js:34+`).
 
 ## API endpoints
 
@@ -141,19 +141,19 @@ Mounted under `/candidate` from `Routes/CandidateManagementRoutes.js` (Authorize
 
 | Verb | Route | Parameters | Purpose | Source |
 |---|---|---|---|---|
-| GET | `/candidate/getCandidatesList` | `employerId` (req), `employeeId` (opt, tokenized), `candidateId` (opt), `employerIds` (opt) | Direct-candidate grid | `candidateManagementController.js:47` |
-| GET | `/candidate/getPendingOfferRolledOut` | (employee from token) | Pending DirectCandidate approvals | `candidateManagementController.js:60` |
-| POST | `/candidate/submitCandidateDetails` | body field wrappers (`candidateId`, names, CTC, paths, `employerId`, `candidateStatus`, …) | Insert/update direct candidate | `candidateManagementController.js:70` |
-| POST | `/candidate/sendOfferForReview` | `candidateId`, `employerId`, `workflowId`, `requestType`, `candidateEmployerId` | Start DirectCandidate workflow | `candidateManagementController.js:146` |
-| POST | `/candidate/approveRejectCandidate` | `candidateId`, `employerId`, `requestType`, `status`, `comments` | Approve or reject | `candidateManagementController.js:194` |
-| GET | `/candidate/getApproveRejectDetails` | `employerId`, `candidateId`, `workflowId` | Prior approve/reject comments | `candidateManagementController.js:205` |
-| GET | `/candidate/getEmployerDetails` | `employerId` | `IsOfferRolledOutTemplateMandatory` | `candidateManagementController.js:225` |
-| GET | `/candidate/getEmployeeInfo` | `employeeId`, `employerId` | Reporting manager display | `candidateManagementController.js:215` |
+| GET | `/candidate/getCandidatesList` | `employerId` (req), `employeeId` (opt, tokenized to `EID`), `candidateId` (opt), `employerIds` (opt) | Direct-candidate grid | `candidateManagementController.js:47` |
+| GET | `/candidate/getPendingOfferRolledOut` | (employee from token `EID`) | Pending DirectCandidate approvals | `candidateManagementController.js:60` |
+| POST | `/candidate/submitCandidateDetails` | body field wrappers (`candidateId`, names, CTC, paths, `employerId`, `candidateStatus`, …); `loggedInUser` forced from `EID` | Insert/update direct candidate | `candidateManagementController.js:70` |
+| POST | `/candidate/sendOfferForReview` | `candidateId`, `employerId`, `workflowId`, `requestType`, `candidateEmployerId` | Start DirectCandidate workflow | `candidateManagementController.js` |
+| POST | `/candidate/approveRejectCandidate` | `candidateId`, `employerId`, `requestType`, `status`, `comments` | Approve or reject | `candidateManagementController.js` |
+| GET | `/candidate/getApproveRejectDetails` | `employerId`, `candidateId`, `workflowId` | Prior approve/reject comments | `candidateManagementController.js` |
+| GET | `/candidate/getEmployerDetails` | `employerId` | `IsOfferRolledOutTemplateMandatory` | `candidateManagementController.js` |
+| GET | `/candidate/getEmployeeInfo` | `employeeId`, `employerId` | Reporting manager display | `candidateManagementController.js` |
 | GET | `/candidate/GetGlobalAccessEmployerList` | (employee from token) | Org picker | `candidateManagementController.js:34` |
-| POST | `/candidate/createOfferRolledOutLetter` | template/path/candidate body | Build PDF + persist offer path | `candidateManagementController.js:253` |
-| POST | `/candidate/sendOfferLetterToCandidate` | email body/to/cc/from/attachment | Queue email | `candidateManagementController.js:185` |
-| POST | `/candidate/uploadFile` | multipart upload | File to disk (no SP) | `candidateManagementController.js:86` |
-| GET | `/candidate/downloadFile` | `docPath` | Stream file (no SP) | `candidateManagementController.js:157` |
+| POST | `/candidate/createOfferRolledOutLetter` | template/path/candidate body | Build PDF + persist offer path | `candidateManagementController.js` |
+| POST | `/candidate/sendOfferLetterToCandidate` | email body/to/cc/from/attachment | Queue email | `candidateManagementController.js` |
+| POST | `/candidate/uploadFile` | multipart upload | File to disk (no SP) | `candidateManagementController.js` |
+| GET | `/candidate/downloadFile` | `docPath` | Stream file (no SP) | `candidateManagementController.js` |
 
 Supporting `/recruitment/*` lookup GETs are shared with Recruitment dashboards (workflow tree, document path, templates, org list, page config).
 
@@ -180,7 +180,7 @@ Supporting `/recruitment/*` lookup GETs are shared with Recruitment dashboards (
 | `USP_TCandidateMileStoneComments_Save` | `…/USP_TCandidateMileStoneComments_Save.sql` | Nested milestone comment for offer prepared |
 | `usp_rrs_GetNextSequenceNumber` | *live DEV (PBI 154306)* | Nested reference-number sequence |
 
-Primary tables: `TMAddCandidate`, `TRRSCandidate`, `TCTC`, `TRequestWorkflows`, `TEmailNotification`, `TEmail`, `TWorkflowDetails`, `tRoleEmployeeMapping`, `TEmployerDetails`, `TDocumentTemplates`, `TCandidateOfferLetters`, `TCandidateMileStoneComments`.
+Primary tables: `TMAddCandidate`, `TRRSCandidate`, `TCTC`, `TRequestWorkflows`, `TEmailNotification`, `TEmail`, `TWorkflowDetails`, `tRoleEmployeeMapping`, `TEmployerDetails`, `TDocumentTemplates`, `TCandidateOfferLetters`, `TCandidateMileStoneComments`. Catalog: `content/llm-wiki/reference/tables/hrms.md`. Workflow pattern: `content/llm-wiki/domain/approval-workflow.md`.
 
 ## Table relationships
 
@@ -202,13 +202,13 @@ Declared FKs on these recruitment tables are sparse; the diagram follows join ke
 
 ## Known gaps
 
-- **Menu candidates vs live URL.** User-supplied candidates `OfferLetterApproval.aspx` / `OfferLetterApproval_New.aspx` are not MenuId 301. Live DEV NavigateURL is exclusively `CandidateManagement_React/AddCandidate.aspx`.
-- **Three procedures missing from Liquibase inventory** (`SP_GetCandidateApproveRejectDetails`, `SP_OfferRolled_GetEmployerDetails`, `usp_rrs_EmployeeInfo`) exist in DEV `sys.sql_modules` but have no `HRMS-DATABASE` script path. Documented from live definition.
-- **`usp_rrs_GetNextSequenceNumber`** is used by `SP_RRS_GetTempDocForEmailNotification` (PBI 154306) and was read from DEV; no matching inventoried file was found under `STOREPROCEDURE/` / `FUNCTIONS/`.
+- **Menu candidates vs live URL.** `OfferLetterApproval.aspx` / `OfferLetterApproval_New.aspx` are not MenuId 301. Live DEV NavigateURL is exclusively `CandidateManagement_React/AddCandidate.aspx`.
+- **Three procedures missing from Liquibase inventory** (`SP_GetCandidateApproveRejectDetails`, `SP_OfferRolled_GetEmployerDetails`, `usp_rrs_EmployeeInfo`) exist in DEV but have no `HRMS-DATABASE` script path.
+- **`usp_rrs_GetNextSequenceNumber`** is used by `SP_RRS_GetTempDocForEmailNotification` (PBI 154306); no matching inventoried file was found under `STOREPROCEDURE/` / `FUNCTIONS/`.
 - **`Sp_SendCandidateForReview` does not update `TMAddCandidate.CandidateStatus`.** The React grid sets local status to `Pending Review` after a successful POST; a refresh may still show `Submitted` until another save/approve path writes status.
-- **`Sp_RRS_UpdateCandidateOffer` parameter surface.** Node `saveOfferDetails` binds more inputs (mapping id, reporting lines, …) than the inventoried SQL file header lists — likely live SP drift vs repo script.
+- **`Sp_RRS_UpdateCandidateOffer` parameter surface.** Node `saveOfferDetails` binds more inputs than the inventoried SQL file header lists — likely live SP drift vs repo script.
 - **OfferLetterApproval paths** remain in the product for recruitment notifications; do not treat them as this left-nav feature.
-- Shared `/recruitment` lookup procedures are listed in the call chain but were not given new database pages in this pass (several already exist).
+- Shared `/recruitment` lookup procedures are listed in the call chain but were not given new database pages in this pass.
 
 ## Reference
 
@@ -227,7 +227,7 @@ Confidence is **medium**: live menu URL and the Node DAL→SP chain are confirme
 
 ### TDG HRMS DB
 
-- `HRMS-DATABASE/HRMS/DML/63712_DML_Offer Rolled Out Menu.sql`
+- DEV `TMenuDetails` MenuId 301 NavigateURL `/HRM/CandidateManagement_React/AddCandidate.aspx`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetDirectAddedCandidates.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_InsertDirectCandidate.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetPendingOfferRolledOut.sql`

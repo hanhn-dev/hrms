@@ -1,6 +1,6 @@
 ---
 confidence: high
-last-analyzed: 2026-11-09
+last-analyzed: 2026-12-16
 menu: Employee Management
 submenu: Removed Welcome Emails
 ---
@@ -9,9 +9,9 @@ submenu: Removed Welcome Emails
 
 ## Overview
 
-An HR user needs to clear or restore welcome-email requests that were earlier rejected from the home-page notification queue. They open **Employee Management → Removed Welcome Emails** (`~/HRM/PreOnBoarding/RemovedWelcomeEmails.aspx`). The WebForms host only stamps session fields into hidden inputs, logs activity `RemovedWelcomeEmails` (361), and loads the pre-onboarding React bundle. The React screen `RejectedWelcomeEmail.js` lists rows whose `TEmployeeWelcomeEmailRequest.Status` is `Rejected`, lets the user preview the HTML welcome-mail body, move selected rows back to `Pending` (so they reappear in notifications), or soft-delete them to `Deleted`.
+An HR user needs to clear or restore welcome-email requests that were earlier rejected from the home-page notification queue. They open **Employee Management → Removed Welcome Emails**. Live DEV `TMenuDetails` MenuId **408** uses NavigateURL `~/HRM/PreOnBoarding/RemovedWelcomeEmails.aspx`. The WebForms host only stamps session fields into hidden inputs, logs activity `RemovedWelcomeEmails` (361), and loads the pre-onboarding React bundle. The React screen `RejectedWelcomeEmail.js` lists rows whose `TEmployeeWelcomeEmailRequest.Status` is `Rejected`, lets the user preview the HTML welcome-mail body, move selected rows back to `Pending` (so they reappear in notifications), or soft-delete them to `Deleted`.
 
-List and mutate calls go through Core Node `/api/notification`. Preview uses the .NET Web API `GET api/dashboard/getWelcomeEmailContent/{employerId}/{transId}`, which loads the `EmployeeWelcomeMail` email template and fills placeholders from the welcome-mail request id. There is no SystemModel-2 page for this screen. Table blurbs for `TEmployeeWelcomeEmailRequest` and `TEmailNotification` are in `content/llm-wiki/reference/tables/hrms.md`.
+List and mutate calls go through Core Node `/api/notification`. Preview uses the .NET Web API `GET api/dashboard/getWelcomeEmailContent/{employerId}/{transId}`, which loads the `EmployeeWelcomeMail` email template and fills placeholders from the welcome-mail request id. There is no SystemModel-2 workflow page for this screen (only a brief note that dashboard welcome-email preview loads the saved template body). Table blurbs for `TEmployeeWelcomeEmailRequest` and `TEmailNotification` are in `content/llm-wiki/reference/tables/hrms.md`.
 
 **Who's involved:**
 
@@ -76,23 +76,23 @@ Delete uses the same mutate endpoint with `Type` `D` (status `Deleted`). Preview
 
 | UI page | Purpose |
 |---|---|
-| `HRM/PreOnBoarding/RemovedWelcomeEmails.aspx` | Host for the React screen |
+| `HRM/PreOnBoarding/RemovedWelcomeEmails.aspx` | Host for the React screen (menu 408) |
 | `Areas/Candidate/Components/RejectedWelcomeEmail.js` | Rejected-welcome-email grid, preview modal, restore / delete |
 | `Areas/routes.js` | Routes the ASPX path to `RejectedWelcomeEmail` |
 
 ## Code → database call chain
 
-Live URL constants in `apiURLConstants.js` are the unversioned `/notification/...` paths (the `/V2/notification/...` block is commented out). `routeIndex.js` mounts those on `/api/notification` via `NotificationRoutes.js` and `NotificationController.js` (body `EmployeeId`, not JWT `EID`). Preview uses `APIHelper.getNetApi` against the .NET Web API.
+Live URL constants in `apiURLConstants.js` are the unversioned `/notification/...` paths (the `/V2/notification/...` block is commented out, lines 5–143). `routeIndex.js` mounts those on `/api/notification` via `NotificationRoutes.js` and `NotificationController.js` (body `EmployeeId`, not JWT `EID`). Preview uses `APIHelper.getNetApi` against the .NET Web API.
 
 | Entry | Method | Stored procedure |
 |---|---|---|
-| Customer web config (shell) | `getEmployerWebConfig` (`setupUser.js:43`) → `GetEmployerWebConfig` → `preOnBoardingDAL.js:107` | `SP_GetCustomerSettings` |
-| Load rejected grid | `getAllRejectedEmails` (`RejectedWelcomeEmail.js:59`) → `GetRejectedWelcomeEmails` (`NotificationController.js:201`) → `NotificationDAL.js:348` | `SP_EMPMD_GetEmployeeWelcomeEmailDet` |
-| Restore to notifications | `updateWelcomeEmail('Revert')` (`RejectedWelcomeEmail.js:86`) → `RejectDeleteWelcomeEmails` (`NotificationController.js:210`) → `NotificationDAL.js:361` with `Type` `U` | `SP_EMPMD_SendWelcomeEmail` |
+| Customer web config (shell) | `getEmployerWebConfig` (`setupUser.js`) → `GetEmployerWebConfig` → `preOnBoardingDAL` | `SP_GetCustomerSettings` |
+| Load rejected grid | `getAllRejectedEmails` (`RejectedWelcomeEmail.js:59`) → `GetRejectedWelcomeEmails` (`NotificationController.js:201`) → `NotificationDAL.js:353` | `SP_EMPMD_GetEmployeeWelcomeEmailDet` |
+| Restore to notifications | `updateWelcomeEmail('Revert')` (`RejectedWelcomeEmail.js:86`) → `RejectDeleteWelcomeEmails` (`NotificationController.js:210`) → `NotificationDAL.js:366` with `Type` `U` | `SP_EMPMD_SendWelcomeEmail` |
 | Soft-delete | `updateWelcomeEmail('Delete')` (`RejectedWelcomeEmail.js:115`) → same mutate path with `Type` `D` | `SP_EMPMD_SendWelcomeEmail` |
-| Preview body | `handleClick` (`RejectedWelcomeEmail.js:52`) → `WelcomeEmail` (`DashboardController.cs:75`) → `DBHelper.GetHtmlTemplateByPage` (`DBHelper.cs:2400`) | `SP_GetEmailTemplatesByFormName` |
-| Preview customer folder | `ReplaceEmailTemplatePlaceHolder` (`DashboardController.cs:1111`) → `LoginDal.GetCustomerNumberByEmployerId` | `SP_LOG_GetCustomerNumberViaEmployerId` |
-| Preview placeholders | `FormatEmailBodyWithDynamicContent` (`DashboardController.cs:1152`) → `EmailHelper.GetEmailBodyFieldValues` (`EmailHelper.cs:306`) | `SP_GetDataForEmailNotIfication` (then `usp_vw_EmployeeWelcomeMail` when `@RequestType` is `EmployeeWelcomeMail`) |
+| Preview body | `handleClick` (`RejectedWelcomeEmail.js:52`) → `WelcomeEmail` (`DashboardController.cs:75`) → `DBHelper.GetHtmlTemplateByPage` | `SP_GetEmailTemplatesByFormName` |
+| Preview customer folder | `ReplaceEmailTemplatePlaceHolder` (`DashboardController.cs`) → `LoginDal.GetCustomerNumberByEmployerId` | `SP_LOG_GetCustomerNumberViaEmployerId` |
+| Preview placeholders | `FormatEmailBodyWithDynamicContent` → `EmailHelper.GetEmailBodyFieldValues` | `SP_GetDataForEmailNotIfication` (then `usp_vw_EmployeeWelcomeMail` when `@RequestType` is `EmployeeWelcomeMail`) |
 
 `SP_EMPMD_GetEmployeeWelcomeEmailDet` opens encryption keys, selects active employees in the caller's employer scope with `Status = @NotificationType` (`Rejected` from this UI), and closes keys. `SP_EMPMD_SendWelcomeEmail` with `Type` `I` (send / queue `TEmailNotification`) is used by other callers; this screen only posts `U` and `D`.
 
@@ -117,16 +117,16 @@ Direct procedures this page executes, plus one nested level. Pages are under `/d
 | `SP_EMPMD_GetEmployeeWelcomeEmailDet` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_EMPMD_GetEmployeeWelcomeEmailDet.sql` | Lists welcome-email requests for the caller's employer scope filtered by status. [SP_EMPMD_GetEmployeeWelcomeEmailDet](/docs/database/hrms/SP_EMPMD_GetEmployeeWelcomeEmailDet) |
 | `SP_EMPMD_SendWelcomeEmail` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_EMPMD_SendWelcomeEmail.sql` | Sets status (`I`/`R`/`D`/`U`); `I` also queues `TEmailNotification`. [SP_EMPMD_SendWelcomeEmail](/docs/database/hrms/SP_EMPMD_SendWelcomeEmail) |
 | `SP_GetEmailTemplatesByFormName` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetEmailTemplatesByFormName.sql` | Loads `EmployeeWelcomeMail` template metadata for preview. [SP_GetEmailTemplatesByFormName](/docs/database/hrms/SP_GetEmailTemplatesByFormName) |
-| `SP_GetSingleTemplateModules` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetSingleTemplateModules.sql` | Nested module-page ids (includes `EmployeeWelcomeMail`) used when matching templates without a workflow id. [SP_GetSingleTemplateModules](/docs/database/hrms/SP_GetSingleTemplateModules) |
+| `SP_GetSingleTemplateModules` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetSingleTemplateModules.sql` | Nested module-page ids (includes `EmployeeWelcomeMail`). [SP_GetSingleTemplateModules](/docs/database/hrms/SP_GetSingleTemplateModules) |
 | `SP_LOG_GetCustomerNumberViaEmployerId` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_LOG_GetCustomerNumberViaEmployerId.sql` | Customer id for per-customer HTML template folder. [SP_LOG_GetCustomerNumberViaEmployerId](/docs/database/hrms/SP_LOG_GetCustomerNumberViaEmployerId) |
 | `SP_GetDataForEmailNotIfication` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetDataForEmailNotIfication.sql` | Dispatcher for email placeholder datasets; welcome preview uses `EmployeeWelcomeMail`. [SP_GetDataForEmailNotIfication](/docs/database/hrms/SP_GetDataForEmailNotIfication) |
 | `usp_vw_EmployeeWelcomeMail` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/usp_vw_EmployeeWelcomeMail.sql` | Nested placeholder row for one welcome-email request id. [usp_vw_EmployeeWelcomeMail](/docs/database/hrms/usp_vw_EmployeeWelcomeMail) |
-| `Sp_OpenEncryptionKeys` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_OpenEncryptionKeys.sql` | Nested open-key step in list and email-data procedures. [Sp_OpenEncryptionKeys](/docs/database/hrms/Sp_OpenEncryptionKeys) |
+| `Sp_OpenEncryptionKeys` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_OpenEncryptionKeys.sql` | Nested open-key step. [Sp_OpenEncryptionKeys](/docs/database/hrms/Sp_OpenEncryptionKeys) |
 | `SP_CloseEncryptionKey` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_CloseEncryptionKey.sql` | Nested close-key step. [SP_CloseEncryptionKey](/docs/database/hrms/SP_CloseEncryptionKey) |
-| `Fn_GetEmployeeName` | `HRMS-DATABASE/HRMS/FUNCTIONS/Fn_GetEmployeeName.sql` | Nested display-name function on list and welcome-mail view. [Fn_GetEmployeeName](/docs/database/hrms/Fn_GetEmployeeName) |
+| `Fn_GetEmployeeName` | `HRMS-DATABASE/HRMS/FUNCTIONS/Fn_GetEmployeeName.sql` | Nested display-name function. [Fn_GetEmployeeName](/docs/database/hrms/Fn_GetEmployeeName) |
 | `SP_GetCustomerSettings` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetCustomerSettings.sql` | Shell customer web config only. [SP_GetCustomerSettings](/docs/database/hrms/SP_GetCustomerSettings) |
 
-Tables those scripts touch for this screen: `TEmployeeWelcomeEmailRequest`, `TEmployee`, `TEmployeeInfo`, `TUsers`, `TUserEmployee`, `TOrgHierarchyDetails`, `TTitle`, `TEducationDetails`, `TQualificationName`, `TEmailTemplates`, `TModulePages`, `TEmailNotification` (only on `Type` `I`, not this UI), `TEmployerDetails`, plus placeholder sources read by `usp_vw_EmployeeWelcomeMail` (`TEmpWelcomeMail`, `TPastEmploymentDetails`, and related). Catalog blurbs for `TEmployeeWelcomeEmailRequest` and `TEmailNotification` are in `content/llm-wiki/reference/tables/hrms.md`.
+Tables those scripts touch for this screen: `TEmployeeWelcomeEmailRequest`, `TEmployee`, `TEmployeeInfo`, `TUsers`, `TUserEmployee`, `TOrgHierarchyDetails`, `TTitle`, `TEducationDetails`, `TQualificationName`, `TEmailTemplates`, `TModulePages`, `TEmailNotification` (only on `Type` `I`, not this UI), `TEmployerDetails`, plus placeholder sources read by `usp_vw_EmployeeWelcomeMail`. Catalog blurbs for `TEmployeeWelcomeEmailRequest` and `TEmailNotification` are in `content/llm-wiki/reference/tables/hrms.md`.
 
 ## Table relationships
 
@@ -187,8 +187,8 @@ erDiagram
 - This UI never posts `Type` `I` or `R`. Send / reject-from-notifications live on other screens that call the same mutate procedure.
 - Preview warns that HTML is for testing only; placeholder fill depends on file-system templates under the customer folder plus `SP_GetDataForEmailNotIfication`.
 - `SP_GetDataForEmailNotIfication` is a large multi-module dispatcher; only the `EmployeeWelcomeMail` branch is on this page's path.
-- Live constants use unversioned `/notification` (V1 controller/DAL). V2/V3 routes exist but are not selected by the active `apiURLConstants` export.
-- No SystemModel-2 document names this left-nav item.
+- Live constants use unversioned `/notification` (V1 controller/DAL). V2 routes exist but are commented out in `apiURLConstants.js`.
+- No SystemModel-2 document names this left-nav item as a workflow.
 - `usp_vw_EmployeeWelcomeMail.sql` still contains a `USE [HRM-CL-Prod]` header in the inventoried script; Liquibase deploy context should not rely on that database name.
 
 ## Reference
@@ -213,6 +213,7 @@ Confidence is high for the React → Node list/mutate path and the .NET preview 
 
 ### TDG HRMS DB
 
+- DEV `TMenuDetails` MenuId 408 NavigateURL `~/HRM/PreOnBoarding/RemovedWelcomeEmails.aspx`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_EMPMD_GetEmployeeWelcomeEmailDet.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_EMPMD_SendWelcomeEmail.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetEmailTemplatesByFormName.sql`

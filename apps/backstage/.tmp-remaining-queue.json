@@ -1,0 +1,172 @@
+{
+  "expected": 191,
+  "missing": 0,
+  "stale": 18,
+  "fresh": 173,
+  "remainingCount": 18,
+  "remaining": [
+    {
+      "title": "Create New User",
+      "menu": "Admin Configuration",
+      "submenu": "Create New User",
+      "path": "admin-configuration/create-new-user",
+      "expectedPath": "admin-configuration/create-new-user",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Pre-Onboarding Configure Setup",
+      "menu": "Admin Configuration",
+      "submenu": "Pre-Onboarding Configure Setup",
+      "path": "admin-configuration/pre-onboarding-configure-setup",
+      "expectedPath": "admin-configuration/pre-onboarding-configure-setup",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Visitor Management Configuration",
+      "menu": "Admin Configuration",
+      "submenu": "Visitor Management Configuration",
+      "path": "admin-configuration/visitor-management-configuration",
+      "expectedPath": "admin-configuration/visitor-management-configuration",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Windows Login Setup",
+      "menu": "Admin Configuration",
+      "submenu": "Windows Login Setup",
+      "path": "admin-configuration/windows-login-setup",
+      "expectedPath": "admin-configuration/windows-login-setup",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Confirmation Due",
+      "menu": "Confirmation Assessment",
+      "submenu": "Confirmation Due",
+      "path": "confirmation-assessment/confirmation-due",
+      "expectedPath": "confirmation-assessment/confirmation-due",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Confirmation Status",
+      "menu": "Confirmation Assessment",
+      "submenu": "Confirmation Status",
+      "path": "confirmation-assessment/confirmation-status",
+      "expectedPath": "confirmation-assessment/confirmation-status",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Employee Assessments",
+      "menu": "Confirmation Assessment",
+      "submenu": "Employee Assessments",
+      "path": "confirmation-assessment/employee-assessments",
+      "expectedPath": "confirmation-assessment/employee-assessments",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Notifications",
+      "menu": "Confirmation Assessment",
+      "submenu": "Notifications",
+      "path": "confirmation-assessment/notifications",
+      "expectedPath": "confirmation-assessment/notifications",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Appraisal Due",
+      "menu": "Performance Assessment",
+      "submenu": "Appraisal Due",
+      "path": "performance-assessment/appraisal-due",
+      "expectedPath": "performance-assessment/appraisal-due",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Assessment Report",
+      "menu": "Performance Assessment",
+      "submenu": "Assessment Report",
+      "path": "performance-assessment/assessment-report",
+      "expectedPath": "performance-assessment/assessment-report",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Assessment Status",
+      "menu": "Performance Assessment",
+      "submenu": "Assessment Status",
+      "path": "performance-assessment/assessment-status",
+      "expectedPath": "performance-assessment/assessment-status",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Create Assessment Cycle",
+      "menu": "Performance Assessment",
+      "submenu": "Create Assessment Cycle",
+      "path": "performance-assessment/create-assessment-cycle",
+      "expectedPath": "performance-assessment/create-assessment-cycle",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Employee Assessments",
+      "menu": "Performance Assessment",
+      "submenu": "Employee Assessments",
+      "path": "performance-assessment/employee-assessments",
+      "expectedPath": "performance-assessment/employee-assessments",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Goal Setting",
+      "menu": "Performance Assessment",
+      "submenu": "Goal Setting",
+      "path": "performance-assessment/goal-setting",
+      "expectedPath": "performance-assessment/goal-setting",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "My Competency/KRA/Goal",
+      "menu": "Performance Assessment",
+      "submenu": "My Competency/KRA/Goal",
+      "path": "performance-assessment/my-competency-kra-goal",
+      "expectedPath": "performance-assessment/my-competency-kra-goal",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Normalization",
+      "menu": "Performance Assessment",
+      "submenu": "Normalization",
+      "path": "performance-assessment/normalization",
+      "expectedPath": "performance-assessment/normalization",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "PMS Dashboard",
+      "menu": "Performance Assessment",
+      "submenu": "PMS Dashboard",
+      "path": "performance-assessment/pms-dashboard",
+      "expectedPath": "performance-assessment/pms-dashboard",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    },
+    {
+      "title": "Self Attestation",
+      "menu": "Policy Documents",
+      "submenu": "Self Attestation",
+      "path": "policy-documents/self-attestation",
+      "expectedPath": "policy-documents/self-attestation",
+      "lastAnalyzed": "2026-11-09",
+      "age": 37
+    }
+  ],
+  "missingList": []
+}

@@ -288,3 +288,25 @@ export interface ExecuteSelectResult {
   readonly maxRows: number;
   readonly queryScript: string;
 }
+
+export interface SearchStoredProcedureTextRequest {
+  readonly query: string;
+  /** Max matching procedures (default 25, hard cap 50). */
+  readonly limit?: number;
+  /** Schema filter; defaults to config.schema when set. */
+  readonly schema?: string;
+}
+
+export interface StoredProcedureTextMatch {
+  readonly schema: string;
+  readonly name: string;
+  /** Full or truncated OBJECT_DEFINITION / sql_modules text. */
+  readonly definition: string;
+}
+
+export interface SearchStoredProcedureTextResult {
+  readonly matches: readonly StoredProcedureTextMatch[];
+  readonly truncated: boolean;
+  readonly queryScript: string;
+  readonly warnings: readonly string[];
+}

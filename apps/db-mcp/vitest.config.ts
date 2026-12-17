@@ -4,6 +4,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@hrms/database-inspector': new URL('../../packages/integrations/database-inspector/src/index.ts', import.meta.url).pathname,
+      '@hrms/error-trace': new URL('../../packages/error-trace/src/index.ts', import.meta.url).pathname,
     },
   },
   test: {

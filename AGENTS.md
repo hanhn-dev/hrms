@@ -30,6 +30,7 @@ npm run inspect:az     # Build az-mcp then open MCP Inspector
 npm run inspect:db     # Build db-mcp then open MCP Inspector
 npm run start --workspace=apps/az-mcp   # Run az-mcp directly after build
 npm run start --workspace=apps/db-mcp   # Run db-mcp directly after build
+npm run webhook                         # az-webhook: env + build + server + Dev Tunnel
 ```
 
 ## Architecture
@@ -43,6 +44,7 @@ npm run start --workspace=apps/db-mcp   # Run db-mcp directly after build
 | `apps/backstage` | Next.js 16 + React 19 | 5001 | Docs (`/docs`, `/wiki`, `/docs/guides`) + operator console (`/employers`) |
 | `apps/az-mcp` | Node MCP server | stdio | Azure DevOps integration for AI tooling |
 | `apps/db-mcp` | Node MCP server | stdio | Database schema inspection/mutation for AI tooling |
+| `apps/az-webhook` | Node HTTP | 8787 (`127.0.0.1`) | Personal local ADO Service Hook receiver (PR created → toast + JSONL); expose via Microsoft Dev Tunnels |
 | `apps/autofill` | Vite 8 + React 19 (MV3) | 9100 | Chrome extension — form scan / random fill / auto-type |
 
 ### Packages
@@ -50,6 +52,7 @@ npm run start --workspace=apps/db-mcp   # Run db-mcp directly after build
 | Package | Purpose |
 |---------|---------|
 | `packages/hrms-db` (`@hrms/db`) | Shared SQL Server data access for Backstage `/employers` |
+| `packages/error-trace` (`@hrms/error-trace`) | Error catalog search, condition heuristics, reproduce plan/recipes |
 | `packages/integrations/azure-devops` (`@hrms/azure-devops`) | ADO client, work items, PRs, WIQL |
 | `packages/integrations/database-inspector` (`@hrms/database-inspector`) | Multi-engine DB catalog and DDL mutations |
 | `packages/eslint-config` | Shared ESLint configs (`library`, `next`, `react-internal`) |
@@ -63,7 +66,7 @@ Both follow the same pattern: environment config → `StdioServerTransport` → 
 
 **az-mcp tools**: `az_create_work_item`, `az_update_work_item`, `az_add_work_item_comment`, `az_update_work_item_comment`, `az_delete_work_item_comment`, `az_get_work_item`, `az_get_work_item_hierarchy_context`, `az_get_work_items`, `az_get_work_item_comments`, `az_get_work_item_image`, `az_get_work_item_spec_context`, `az_get_work_item_revisions`, `az_get_pull_request`, `az_list_pull_request_threads`, `az_list_pull_requests`, `az_create_pull_request_thread`, `az_reply_pull_request_thread`, `az_update_pull_request_thread`, `az_create_pull_request`, `az_update_pull_request_reviewers`, `az_get_work_item_pull_requests`, `az_list_work_items`, `az_search_work_items`, `az_query_work_items`, `az_list_iterations`, `az_search_pull_requests`. Prompt: `az_draft_spec_from_work_item`.
 
-**db-mcp tools**: `db_get_catalog`, `db_get_object_details`, `db_create_table`, `db_alter_table`, `db_add_relationship`, `db_get_stored_procedure_script`, `db_get_stored_procedure_dependencies`, `db_execute_stored_procedure`. SQLite is fully validated; PostgreSQL, MySQL, SQL Server, Oracle support read-only catalog and object inspection. `db_execute_stored_procedure` is SQL Server only.
+**db-mcp tools**: `db_get_catalog`, `db_get_object_details`, `db_create_table`, `db_alter_table`, `db_add_relationship`, `db_get_stored_procedure_script`, `db_get_stored_procedure_dependencies`, `db_execute_select`, `db_execute_stored_procedure`, `db_trace_error`, `db_preview_error_setup`, `db_apply_error_setup`. SQLite is fully validated; PostgreSQL, MySQL, SQL Server, Oracle support read-only catalog and object inspection. `db_execute_stored_procedure` is SQL Server only. Error Trace setup (`db_preview_error_setup` / `db_apply_error_setup`) is DEV-only (`DB_MCP_ALLOW_ERROR_SETUP`) and copies repro packs from Replica.
 
 ### backstage
 

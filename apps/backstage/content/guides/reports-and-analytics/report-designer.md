@@ -1,6 +1,6 @@
 ---
 confidence: high
-last-analyzed: 2026-08-20
+last-analyzed: 2026-12-16
 menu: Reports & Analytics
 submenu: Report Designer
 ---
@@ -9,56 +9,52 @@ submenu: Report Designer
 
 ## Overview
 
-An HR user (or a global-access user reporting across organisations) needs a tabular extract that is not one of the canned Static/Traditional reports: "show me leave ledger for these business units, these columns, this date range." They open **Reports & Analytics → Report Designer**. Category tabs appear according to their role and user tab grants. They pick a category (Leave, Employee Information, Time & Attendance, …), pick the child report, choose organisations and columns, set filters, and run it. Rows land in a grid they can sort, search, and export. If the selection is useful again, they save it as a named custom report — optionally with an auto-send schedule so the same extract is emailed on a recurrence.
+An HR user needs a tabular extract that is not one of the canned Static or Traditional reports: these business units, these columns, this date range. They open **Reports & Analytics → Report Designer**, pick a category tab, pick the child report, choose columns and filters, and run it. Rows land in a grid they can sort and export. If the selection is useful again, they save it as a named custom report, optionally with an auto-send schedule so the same extract is emailed on a recurrence.
 
-Nothing on this page creates an employee or changes a leave balance. Run is a scoped SELECT. The writes are **Save Report** (`TCustomReports`) and **Enable Auto Send Report** (`TReportBuilderRecurranceSchedule`). A Windows scheduler later executes due schedules and queues email; that job is not this screen. Pause, rename, and delete of saved rows live on **Manage Reports** / **Report Center**. Running a saved definition lives on **Static Reports** / **Traditional Reports**.
+Nothing on this page creates an employee or changes a leave balance. A run is a read. The writes are **Save Report** (`TCustomReports`) and, when Auto Send is checked, a disabled schedule row (`TReportBuilderRecurranceSchedule` with `IsEnable` false and `IsDeleted` true). A Windows scheduler later runs due schedules and queues email. That job is not this screen. Pause, resume, and delete of saved reports live on **Manage Reports** and **Report Center**.
 
-**Who's involved:**
+**Who is involved:**
 
-- **HR user / report consumer** — picks category, columns, filters; runs, exports, saves, schedules. Row visibility is scoped by `IsGlobalAccess`, `LoginEmployeeId` (JWT `req.EID` on the Node side), and reporting type (the host page defaults to `EMPLOYEE` when neither user nor role reporting type is set).
-- **Role/user grant admin** — decides which category tabs appear, via tab grants on the **Report Designer** menu (not the WebForms Report Builder menu).
-- **Scheduler process** — `ReportBuilderEmailSender` runs saved queries and emails recipients; the user only sees that a schedule was saved. React inserts the schedule with `IsEnable=false` / `IsDeleted=true`; Manage Reports / Report Center later enables it.
+- **HR user / report consumer** — picks category, columns, and filters; runs, exports, saves, and schedules. Row visibility follows the logged-in employee, the organisation picker, and the filters on the criteria panel.
+- **Role/user grant admin** — decides which category tabs appear. This page filters the session tab list for **MenuId 55**, even though the sidebar item is MenuId 1310.
+- **Scheduler process** — `ReportBuilderEmailSender` runs saved queries and emails recipients. The user only sees that a schedule was saved.
 
-The left-nav item **Report Designer** is MenuId **1310** on DEV. Its `tMenuDetails.NavigateURL` is `~/HRM/Reports_React/ReportBuilder.aspx` — that is the page this guide documents. The ASPX `Page Title` and the React `PageHeader` both say **"Report Builder"**, which is why the filenames collide with the sibling sidebar item.
+On DEV (read 2026-12-16), **Reports & Analytics** is MenuId **9**. **Report Designer** is MenuId **1310**. All 224 employer rows (223 active) set `tMenuDetails.NavigateURL` to `~/HRM/Reports/AdminReports.aspx`. The page `Title` is "Report Builder". The same aspx is also the leftover URL for 23 employers on sibling **Report Builder** (MenuId 55). The other 224 Report Builder rows open the React host `~/HRM/Reports_React/ReportBuilder.aspx`, documented in the Report Builder guide.
 
-The sibling item **Report Builder** (MenuId **55**) opens the WebForms page `~/HRM/Reports/AdminReports.aspx`. That page is documented separately; it does not call Node `/api/reports`.
-
-There is **no** `llm-wiki/domain` lifecycle page for Report Designer. Table catalog rows live in `llm-wiki/reference/tables/hrms.md`. SourceCode `migration.md` is the canonical note that the two menu entries stay live and that this React host names itself Report Builder. `docs/SystemModels/SystemModel-2/domain/contexts/reporting.md` correctly lists all 13 categories as migrated; its access-control paragraph and `behavior/workflows/report-generation.md` are behind the live code (see Known gaps).
+There is no `llm-wiki/domain` lifecycle page for Report Designer. Catalog one-liners for the builder tables are in `llm-wiki/reference/tables/hrms.md` (Backstage mirror; `d:\TDG HRMS DB\llm-wiki` is not in the database repo). `docs/SystemModels/SystemModel-2` is not present in SourceCode.
 
 ## Workflow
 
 ```mermaid
 flowchart TD
-  Nav["Reports and Analytics"] --> Page["Reports_React/ReportBuilder.aspx\nmenu Report Designer 1310"]
-  Page --> Token["Host mints JWT into localStorage"]
-  Token --> App["React App reports_react.js"]
-  App --> Menu["GET getMenuTabsByMenuName\nMenuName Report Designer"]
-  Menu --> Grants["GET dashBoard tab grants\nrole union user"]
-  Grants --> Tabs["13 category tabs TabIds 571-583"]
-  Tabs --> Pick["Pick child report"]
-  Pick --> Fields["GET getReportFields"]
+  Nav["Reports and Analytics menu 9"] --> Item["Report Designer menu 1310"]
+  Item --> Page["Reports/AdminReports.aspx"]
+  Page --> Grants["Session tabs filtered with GetTabsByMenu 55"]
+  Grants --> Pick["Pick category and child report"]
+  Pick --> Fields["ReportBLL.GetAvailableFieldsDetails"]
   Fields --> FieldsSP["SP_GetTemplateFields"]
-  FieldsSP --> Criteria["Select columns ParamList\norgs and filters"]
-  Criteria --> Search["Search in the category panel"]
-  Search --> API["POST /api/reports runner"]
-  API --> DAL["reportsDAL category method"]
-  DAL --> SP["USP_Report_* or category SP"]
-  SP --> Grid["HrmsDataGrid"]
-  Grid --> Export["Export from the grid"]
-  Grid --> Save["Save Report"]
-  Save --> Insert["POST saveCustomReport\nSP_InsertCustomReports"]
-  Insert --> OptSched{"Auto Send on?"}
-  OptSched -->|yes| Sched["POST saveReportSchedule\nUSP_ReportBuilderScheduler_SaveUpdate"]
-  OptSched -->|no| Done["Saved definition only"]
-  Sched --> Job["Scheduler ReportBuilderEmailSender"]
-  Job --> Mail["Queued email of the extract"]
+  FieldsSP --> Search["Search postback"]
+  Search --> Kind{"How the child runs"}
+  Kind -->|named procedure| SP["ReportDAL stored procedure"]
+  Kind -->|view extract| SQL["ReportDAL.ExecuteQuery against a view"]
+  SP --> Grid["RadGridReports"]
+  SQL --> Grid
+  Grid --> Save["Save Report postback"]
+  Save --> Dup["SP_RPT_GetReportTitles"]
+  Dup --> Ins["SP_InsertCustomReports"]
+  Ins --> TCustom["TCustomReports"]
+  TCustom --> Auto{"Auto Send checked"}
+  Auto -->|yes| Sch["USP_ReportBuilderScheduler_SaveUpdate"]
+  Sch --> SchedTbl["TReportBuilderRecurranceSchedule IsEnable false"]
+  Auto -->|no| Done["Definition only"]
+  SchedTbl --> Job["ReportBuilderEmailSender later"]
 ```
 
-This page is a React SPA hosted in WebForms. Search, field load, save, and schedule are Axios calls to Node `/api/reports/*` with `Authorization` from `localStorage`. The WebForms code-behind only seeds session identity and the JWT; it does not bind the grid.
+Search, field load, save, and schedule are WebForms postbacks inside `RadAjaxPanel`. The code-behind calls `ReportBLL` / `ReportDAL` (Enterprise Library). It does not call Core API `/api/reports`.
 
 ## Request journey
 
-Two requests live on this screen. Running a report ends as a SELECT result in the grid. Saving a report is the write.
+Two requests share this screen. Running a report ends as rows in `RadGridReports`. Saving a report is the write. Leave is the named-procedure example. Several other children take the view-SQL branch in the workflow diagram instead of a `USP_Report_*` procedure.
 
 ### HR user — run a report
 
@@ -66,30 +62,23 @@ Two requests live on this screen. Running a report ends as a SELECT result in th
 sequenceDiagram
   autonumber
   actor User
-  participant UI as ReportBuilder.aspx React
-  participant App as Node /api/reports
+  participant UI as AdminReports.aspx
+  participant App as ReportBLL / ReportDAL
   participant SP as Stored procedure
   participant DB as Database
 
   Note over User,DB: Start - user opens Report Designer and clicks Search
-  User->>UI: pick category, columns, orgs, filters
-  UI->>App: GET getMenuTabsByMenuName MenuName Report Designer
-  App->>DB: SELECT tMenuDetails and TTabDetails
-  UI->>App: GET dashBoard role and user tab grants
-  App->>SP: Sp_AdminRoleM_GetTabRoleDet and Sp_GetTabUserDetails
-  SP->>DB: granted TabIds for menu 1310
-  UI->>App: GET getReportFields EmployerId FormName
+  User->>UI: pick Leave, columns, orgs, filters
+  UI->>App: loadAvailableFieldsListbox postback
   App->>SP: SP_GetTemplateFields
-  SP->>DB: SELECT TFields and related field metadata
+  SP->>DB: SELECT TFields for RequestType REPORTS
   User->>UI: Search
-  UI->>App: POST category runner for example generateLeaveReport
+  UI->>App: bindReportGridData postback
   App->>SP: USP_Report_Leave_LeaveReport
-  SP->>DB: scoped SELECT projected by ParamList
-  App->>UI: JSON rows bound to the grid
+  SP->>DB: scoped SELECT
+  App->>UI: DataTable bound to RadGridReports
   Note over User,DB: End - grid shows the extract the user can export
 ```
-
-Leave is the example. Other categories follow the same UI → `/api/reports/<runner>` → named SP (or allow-listed view SQL) shape; the runner names are in the call-chain table.
 
 ### HR user — save a custom report (optional auto-send)
 
@@ -97,302 +86,220 @@ Leave is the example. Other categories follow the same UI → `/api/reports/<run
 sequenceDiagram
   autonumber
   actor User
-  participant UI as ReportBuilder.aspx React
-  participant App as Node /api/reports
+  participant UI as AdminReports.aspx
+  participant App as ReportBLL / ReportDAL
   participant SP as Stored procedure
   participant DB as Database
 
   Note over User,DB: Start - user names the report and clicks Save Report
   User->>UI: title, section, category, optional Auto Send
-  UI->>App: GET getReportTitles section category employer
+  UI->>App: validateSaveReportTitle
   App->>SP: SP_RPT_GetReportTitles
-  SP->>DB: SELECT existing titles in that section
+  SP->>DB: SELECT titles in that section
   alt title already exists
     UI-->>User: duplicate title blocked
   else unique title
-    UI->>App: POST saveCustomReport
+    UI->>App: saveReportDetails
     App->>SP: SP_InsertCustomReports
     SP->>DB: INSERT TCustomReports returns TransId
-    opt Auto Send enabled
-      UI->>App: POST saveReportSchedule
+    opt Auto Send checked
+      UI->>App: InsertReportBuilderScheduler
       App->>SP: USP_ReportBuilderScheduler_SaveUpdate
-      SP->>DB: INSERT TReportBuilderRecurranceSchedule with IsEnable false
+      SP->>DB: INSERT schedule with IsEnable false and IsDeleted true
     end
   end
-  Note over User,DB: End - custom report row exists, schedule row only if Auto Send was on
+  Note over User,DB: End - custom report row exists, schedule row only if Auto Send was checked
 ```
-
-Pause/resume and delete of saved reports are **Report Center** / **Manage Reports**, not this page. Save is hidden entirely for Background Verification, Asset Management, and Compensation (same three omissions as WebForms `hideTabControls`).
 
 ## Entry points
 
-`tMenuDetails` (verified in SourceCode `migration.md` against DEV): MenuId **1310** `'Report Designer'` → `~/HRM/Reports_React/ReportBuilder.aspx`. The filename `ReportBuilder.aspx` is the live Report Designer URL; the page title is `"Report Builder"`. Do not follow `HRM/Reports/AdminReports.aspx` for this sidebar item.
+DEV `tMenuDetails` (2026-12-16): sidebar **Report Designer** is MenuId **1310** under **Reports & Analytics** (MenuId 9). Every row navigates to `AdminReports.aspx` (223 of 224 active). The aspx `Page Title` is "Report Builder". `showHideAllTab` and `TabRegistryHelper.Bind` use `MenuPage.ADMIN_REPORT_MENU_ID` (**55**), the Report Builder menu. Category `RadTab` controls have no `Value`; the registry stamps Menu 55 tab ids (88–311, with a second Asset Management id 413) by tab name. The alias map sends display text "Performance Assessment" to `TTabDetails` name "Self-Assessment".
 
-| UI page / API | Purpose |
+| UI page | Purpose |
 |---|---|
-| `HRMS.Web/HRMS.Web/HRM/Reports_React/ReportBuilder.aspx` | **This feature.** React host. MenuId 1310, `REPORT_DESIGNER_MENU_NAME`. Seeds hidden identity fields and JWT. |
-| `HRMS.Web/HRMS.Web/HRM/Reports_React/ReportBuilder.aspx.cs` | Code-behind: session → hidden fields, mint `Authorization` into `localStorage`, load `BuildJS/reports_react.js`. |
-| `HRMS.Web/HRMS.Web/HRM/Reports_React/src/App.tsx` | React root. Header title is still "Report Builder". Renders `ReportCategories`. |
-| `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/tab-permissions.ts` | Resolves MenuId and TabIds **by name** (`Report Designer`); never hardcodes 55. |
-| `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/Reports.js` | Express router mounted at `/api/reports`. |
-| `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/reportsController.js` | HTTP handlers. Many POSTs stamp `req.body.LoginEmployeeId = req.EID`. |
-| `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/reportsDAL.js` | Stored-procedure / allow-listed SQL calls (`mssql`, 600s timeout). |
-| `HRMS.Web/HRMS.Web/HRM/Reports/AdminReports.aspx` | **Not this menu item.** Sibling **Report Builder** (MenuId 55). WebForms postback, same SPs, no Node. |
-| `HRM/Reports/ReportBuilder.aspx` | Older Telerik wizard on disk, **not** in `HRMS.Web.csproj`. Not in the sidebar. |
-
-Tab grants on this page are resolved at runtime for menu name **Report Designer**. On DEV that is MenuId **1310** with `TTabDetails` TabIds **571–583** (`HRMS-DATABASE/HRMS/DML/152229/TTabDetails.sql`). Filtering those grants against WebForms ids 88–311 matches nothing and would hide every tab.
-
-`ReportCategories.tsx` still comments "menu 55"; the live lookup is `useTabPermissions()` → `'Report Designer'`.
+| `HRMS.Web/HRMS.Web/HRM/Reports/AdminReports.aspx` | **This feature.** Compiled in `HRMS.Web.csproj`. Telerik tab strip, criteria user controls, `RadGridReports`, save dialog, scheduler control. |
+| `HRMS.Web/HRMS.Web/HRM/Reports/AdminReports.aspx.cs` | Postback code-behind: tab visibility, field load, run, save, schedule. |
+| `HRMS.Shared/HRMS.BusinessLayer/Reports/ReportBLL.cs` | Thin pass-through to `ReportDAL`. |
+| `HRMS.Shared/HRMS.DataAccessLayer/Reports/ReportDAL.cs` | Enterprise Library stored-procedure calls, plus `ExecuteQuery` for view SQL. |
+| `HRMS.Web/HRMS.Web/Common/Web.Common.Tab.cs` | `GetTabsByMenu` filters the session role/user tab lists by menu id. |
+| `HRMS.Web/HRMS.Web/Common/TabRegistryHelper.cs` | Binds `RadTab` text to `TTabDetails` for menu 55. |
+| `HRMS.Web/HRMS.Web/HRM/Reports_React/ReportBuilder.aspx` | React host. Menu 55 for 224 DEV employers. Sibling **Report Builder**, not this sidebar item. |
+| `HRM/Reports/ReportBuilder.aspx` | Older Telerik wizard on disk. Not included in `HRMS.Web.csproj`. |
 
 ## Code → database call chain
 
-Axios `baseURL` is `{API_BASE_URL}/api` (`src/core/http.ts`). Every reports call is therefore `/api/reports/...`. Auth is the `Authorization` header from `localStorage` (`authMiddleware`). There is no C# Web API controller for this page.
+Postback only. `bindReportGridData` (`AdminReports.aspx.cs:1443`) switches on `hdnRequestPage`. Leave and most Time & Attendance children fall through to `bindOtherReportGridData` (`AdminReports.aspx.cs:1597`) and then `bindSPRelatedReports` (`AdminReports.aspx.cs:3967`).
 
-### Shared builder
+### Builder lifecycle
 
 | Entry | BLL / DAL | Stored procedure |
 |---|---|---|
-| Host `Page_Load` `ReportBuilder.aspx.cs:28` | `WebCommon.getSecureJWTToken` | — (Auth Web API; seeds `localStorage`) |
-| `useTabPermissions` `useTabPermissions.ts:31` | `GET /api/reports/getMenuTabsByMenuName` → `reportsDAL.getMenuTabsByMenuName` | parameterized `SELECT` on `tMenuDetails` + `TTabDetails` (no SP) |
-| same hook | `GET /api/dashBoard/GetPermissionRoleTabDetails` → `dashBoardDAL.GetPermissionRoleTabDetails` `dashBoardDAL.js:854` | `Sp_AdminRoleM_GetTabRoleDet` |
-| same hook | `GET /api/dashBoard/GetPermissionUserTabDetailsByuserId` → `dashBoardDAL.GetPermissionUserTabDetailsByuserId` `dashBoardDAL.js:839` | `Sp_GetTabUserDetails` |
-| `getReportFields` `get-report-fields.ts:9` | `GET /api/reports/getReportFields` → `reportsDAL.getReportFields` | `SP_GetTemplateFields` (`RequestType=REPORTS`) |
-| `getReportNamesForModule` `lookups.ts:36` | `GET /api/reports/getReportNames` | `SP_RPT_GetReportNames` |
-| `getOrganizations` `lookups.ts:68` | `GET /api/dashBoard/GetGlobalAccessEmployerList` | `SP_GetGlobalAccessEmployerList` |
-| `getBusinessUnitLabel` `lookups.ts:56` | `GET /api/dashBoard/GetEmployerBusinessUnitLabel` | `SP_GetBusinessUnitByEmployerId` |
-| `getEmployeeListForReports` `lookups.ts:313` | `GET /api/reports/getEmployeeListForReports` | `SP_RPT_GetEmployeeDetails` |
-| `getRecipientListForReports` `lookups.ts:290` | `GET /api/reports/getRecipientListForReports` | `SP_RPT_GetAllEmployeeDetails` |
-| manager data scope `tab-permissions.ts:84` | `GET /api/reports/getOrgHierarchyEmployeeIds` | `fn_getorghierarchybyemployeeid(@EmployeeId, -2)` (TVF, not an SP) |
-| `getReportSections` `save-report.ts:30` | `GET /api/entity/getRoles` → `EntityDAL.getRoles` | `SP_AdminRoleM_GetRoles` (do **not** use `/reports/getRoles` / `SP_RPT_GetRoles`) |
-| `getReportCategories` `save-report.ts:47` | `GET /api/reports/getReportCategories` | `SP_GetReportCategories` |
-| duplicate-title check `useSaveReport.ts:78` | `GET /api/reports/getReportTitles` → `reportsDAL.getReportTitles` | `SP_RPT_GetReportTitles` |
-| `saveCustomReport` `save-report.ts:8` | `POST /api/reports/saveCustomReport` → `reportsDAL.saveCustomReport` | `SP_InsertCustomReports` |
-| `saveReportSchedule` `save-report.ts:16` | `POST /api/reports/saveReportSchedule` → `reportsDAL.saveReportSchedule` | `USP_ReportBuilderScheduler_SaveUpdate` |
+| Tab visibility `showHideAllTab` `AdminReports.aspx.cs:516` | `WebCommonTab.GetTabsByMenu(55)` `Web.Common.Tab.cs:59` | Session lists from `Sp_AdminRoleM_GetTabRoleDet` (`RoleManagementDAL.GetPermissionRoleTabDetails` `RoleManagementDAL.cs:413`, constant `Sp_GetTabRoleDetails`) and `Sp_GetTabUserDetails` (`DBHelper.GetPermissionUserTabDetailsByuserId` `DBHelper.cs:2679`) |
+| Save-button edit flag `showHideTabValue` `AdminReports.aspx.cs:559` | `WebCommonTab.ShowHideTabControls(..., ADMIN_REPORT_MENU_ID)` | Same session grants, MenuId 55 |
+| Columns `loadAvailableFieldsListbox` `AdminReports.aspx.cs:2111` | `ReportBLL.GetAvailableFieldsDetails` `ReportBLL.cs:74` → `ReportDAL.GetAvailableFieldsDetails` | `SP_GetTemplateFields` (`RequestType=REPORTS`, `FieldCategory=R`). Asset Mapping calls the same procedure once per selected employer. |
+| Save categories `bindReportCategory` `AdminReports.aspx.cs:2059` | `ReportBLL.GetReportCategoryName` → `ReportDAL` | `SP_GetReportCategories` (`ReportDAL.cs:76`) |
+| Save sections `bindReportSection` `AdminReports.aspx.cs:2066` | `RoleManagementDAL.GetDefinedRoles` `RoleManagementDAL.cs:31` | `SP_AdminRoleM_GetRoles` |
+| Duplicate title `validateSaveReportTitle` `AdminReports.aspx.cs:1740` | `ReportBLL.GetReportTitles` `ReportBLL.cs:61` → `ReportDAL.GetReportTitles` `ReportDAL.cs:36` | `SP_RPT_GetReportTitles` |
+| Save `saveReportDetails` `AdminReports.aspx.cs:1771` | `ReportBLL.InsertCustomReports` `ReportBLL.cs:65` → `ReportDAL.InsertCustomReports` `ReportDAL.cs:50` (call at `AdminReports.aspx.cs:1816`) | `SP_InsertCustomReports` |
+| Auto Send `saveReportDetails` `AdminReports.aspx.cs:1825` | `ReportBLL.InsertReportBuilderScheduler` `ReportBLL.cs:98` → `ReportDAL.InsertReportBuilderScheduler` `ReportDAL.cs:1596` | `USP_ReportBuilderScheduler_SaveUpdate` (`DBConstant.SP_InsertReportBuilderScheduler`). Code sets `IsEnable=false` and `IsDeleted=true` before the call. |
 
-### Leave Reports (`LEAVE_REPORTS` in `leave-reports.ts`)
+### Named procedures (representative)
 
-| Entry | Node | Stored procedure |
+| Child | DAL | Stored procedure |
 |---|---|---|
-| Leave | `POST /api/reports/generateLeaveReport` `leave-reports.ts:44` | `USP_Report_Leave_LeaveReport` |
-| Leave Summary | `POST .../generateLeaveSummaryReport` | `USP_Report_Leave_LeaveSummary` |
-| Leave Ledger | `POST .../generateLeaveLedgerReport` | `USP_Report_Leave_LeaveLedger` |
-| Leave Range | `POST .../generateLeaveRangeReport` | `USP_Report_Leave_LeaveRange` |
-| Pending Approvals | `POST .../generatePendingApprovalsReport` | `USP_Report_Leave_PendingApprovals` |
-| Leave Encashment | `POST .../generateLeaveEncashmentReport` | `USP_Report_Leave_LeaveEncashmment` |
+| Employee Details `AdminReports.aspx.cs:5625` | `ReportDAL.GetEmployeeDetailsData` `ReportDAL.cs:1447` | `USp_GetEmployeeReports` |
+| Employee Full Information | `ReportDAL.GetEmployeeFullDetailsData` `ReportDAL.cs:1457` | `USp_GetEmployeeFullInfoReports` |
+| Employee Competency (no aggregate) | `GetEmployeeCompetency` `ReportDAL.cs:728` | `SP_RPT_EmpCompetency` |
+| Skill Summary (no aggregate) | `GetEmployeeSkillSummary` `ReportDAL.cs:374` | `SP_RPT_EmpSkillSummary` |
+| Work Location | `GetWorkLocationData` `ReportDAL.cs:574` | `SP_RPT_vw_WorkLocationReport` |
+| Assigned Employees | `ExecuteAssignedEmployeeReport` `ReportDAL.cs:347` | `USP_vw_AssignedEmployeeReport` |
+| Employee Skills and Allocations | `GetEmployeeSkillAndAllocations` `ReportDAL.cs:397` | `Sp_GetEmpSummaryRpt` |
+| FPF discipline / awards / courses / exposure / ACCF / medical / vaccination | `GetFPFReportData` `ReportDAL.cs:1122` | `SP_RPT_FPF_GetDisciplineRecords` (`FormName` distinguishes the child) |
+| Leave / Ledger / Summary / Range / Pending Approvals / Encashment / Claim Event Based Leaves | `GetEmployeeLeave` and siblings `ReportDAL.cs:425`–`1052`, Pending Approvals `ReportDAL.cs:1805` | `USP_Report_Leave_LeaveReport`, `_LeaveLedger`, `_LeaveSummary`, `_LeaveRange`, `_PendingApprovals`, `_LeaveEncashmment`, `_ClaimEventLeave` |
+| Attendance (punch in/out) | `ExecuteDailyAttnReport` `ReportDAL.cs:221` | `Hrms_Sp_DailyAttendanceReport` |
+| Day Wise Attendance | `ExecuteDayWiseAttendanceReport` `ReportDAL.cs:782`, then `ExecuteQuery` on `vw_DayWiseAttendance` | `SP_DayWiseAttendance` plus view SQL |
+| Payroll attendance | `ExecuteGetAttendanceForPayroll` `ReportDAL.cs:800` | `USP_GetAttendanceForPayroll` |
+| Work From Home | `GetWorkFromHomeSummaryReportDetails` `ReportDAL.cs:1776` | `USP_Report_TimeAttendance_WorkFromHomeSummary` |
+| Attendance Regularization | `bindARDetailsUsingSP` `ReportDAL.cs:252` | `sp_vw_AttendanceRegularizationSummaryReports` |
+| On Duty | `ReportDAL.cs:281` | `sp_vw_OnDutySummaryReports` |
+| Claim OT detail / summary / planned / locum / PH / comp-off / day-wise OT | matching `Get*ReportDetails` methods | `USP_Report_TimeAttendance_Overtime_Detail`, `_Overtime_Summary`, `_Overtime_Planned`, `USP_ClaimLocum_Report`, `USP_ClaimPH_Report`, `USP_ClaimCompOff_Report`, `USP_Report_TimeAttendance_Overtime_DayWise` |
+| Late In / Early Out | `GetLateInEarlyOutReportDetails` `ReportDAL.cs:1836` | `SP_Report_TimeAndAttendance_LateInEarlyOutReport` |
+| Check-in/out, daily absent, full/half day, card swipe, employee attendance | matching methods | `SP_GetCheckinCheckoutTimeForAllEmployee`, `Sp_GetEmpDailyAbsentRpt`, `Sp_GetEmpAttendanceDetails`, `SP_RPT_EmpCheckInCheckOut` (`SP_RPT_CardSwipeHistory`), `SP_RPT_AttendanceReport_ByDate` |
+| Optional Holiday | `GetOptionalHolidayData` `ReportDAL.cs:545` | `USP_Report_TimeAttendance_OptionalHoliday` |
+| Appraisal Rating | `GetRatingReportDetails` `ReportDAL.cs:204` | Built SQL string (`GetSqlStringCommand`). No named procedure. |
+| Competency & Category | `GetCompetencyCategoryDetails` `ReportDAL.cs:160` | Built SQL string (`GetSqlStringCommand`). No named procedure. |
+| Employee Appraisal | `ExecuteEmployeeAppraisalReport` `ReportDAL.cs:175` | `SP_PMS_GetEmployeeAppraisalReport` |
+| Separation Clearance | `GetSeperationClearanceData` `ReportDAL.cs:1151` | `Usp_SeparationClearanceReport` |
+| Candidate Fields | `ExecuteRRSCandidateFieldsReport` `ReportDAL.cs:309` | `USP_Vw_RRSCandidateFieldsReport` |
+| User Access Rights | `GetUserAccessRightsReportDetails` `ReportDAL.cs:1076` | `Sp_UserAccessRights_Rpt` |
+| Data Privacy Acknowledgment | `GetDataPrivacyAcknowledgmentReportDetails` `ReportDAL.cs:1099` | `USP_DataPrivacyAcknowledgement_Report` |
+| Asset Mapping | `GetAssetMappingDetails` `ReportDAL.cs:656` | `SP_RPT_GetAssetMappingDetails` |
+| Employee / Candidate Compensation | `GetEmployeeCompensationDetails` / `GetCandidateCompensationDetails` | `SP_RPT_GetEmployeeCompensation`, `SP_RPT_GetCandidateCompensation` |
 
-`generateReport` (`generate-report.ts:13`) POSTs `GenerateReportPayload` (`ParamList`, orgs, dates, `LeaveStatus`). Controller copies `req.EID` onto `LoginEmployeeId`.
+### View SQL (`ReportBLL.ExecuteQuery` → `ReportDAL.ExecuteQuery`)
 
-### Other categories
+`ExecuteQuery` (`ReportDAL.cs:103`) runs the built `SELECT` as a SQL string (`GetSqlStringCommand`), wrapped with open/close encryption-key calls. These children do not call a `USP_Report_*` procedure:
 
-Same pattern: category `logic/*-reports.ts` names the runner; `apis/*-report.ts` POSTs (a few T&A / Employee Information paths are GET). `reportsDAL` executes the SP.
+| Child | View |
+|---|---|
+| Family Details | `vw_FamilyDetailsReport` |
+| Education & Certification | `vw_certificationreports` |
+| Policy Documents | `vw_PolicyDocumentreport` |
+| Passport & Visa Info | `vw_PassportVisa_Report` |
+| Employee Statutory Info | `vw_EmployeeStatutory_Report` |
+| Separations | `vw_EmployeeSeperationReports` |
+| Exit Interview | `vw_ExitInterviewReports` |
+| RRS Fields | `Vw_RRSFieldsReports` (`bindRecruitmentReportDetails` `AdminReports.aspx.cs:3204`) |
+| Confirmation Status | `vw_ConfirmationStatusReport` |
+| Workflow Group | `vw_WorkFlowGroupReport` |
+| Role-wise menu / role-wise report access | `vw_RoleWiseMenuReport` / `vw_RoleWiseStaticReport` via `GetCustomReportAccessData` |
+| Audit Log History | `vw_AuditLogHistory` |
+| Employee Search Purpose | `vw_EmployeeSearchPurposeReport` |
+| Deleted Personal Info Audit | `vw_DeletedPersonalInfoAuditLogReport` |
+| Employee Benefit Vouchers | `vw_EmployeeBenefitVouchersReport` |
+| Help Desk | `vw_HelpDeskReport` |
+| Pre Employment / Post Employment | `vw_BGV_PreEmploymentReport` / `vw_BGV_PostEmploymentReport` |
 
-| Category | Typical runners | Stored procedures / notes |
-|---|---|---|
-| Employee Information | `POST getEmployeeDetails`, `getEmployeeFullInfoDetails`, `getFamilyDetailsReport`, …; `GET getEmployeeCompetency`, `getWorkLocationReport` | `USp_GetEmployeeReports`, `USp_GetEmployeeFullInfoReports`, `USP_Report_EmployeeInfo_*`, `SP_RPT_EmpCompetency`, `SP_RPT_vw_WorkLocationReport`. `generateViewReport` remains as a fallback for `path:'view'`; current defs use `employeeDetails` / `fullInfo` / `competency` / `workLocation` / `infoSp`. |
-| Time & Attendance | `POST getDailyAttendanceReport`, `generateDayWiseAttendanceReport`, …; some GET (`getCheckinCheckoutDetails`, `getEmployeeDailyAbsentRpt`, `getEmpCheckinCheckout`, `getHalfFullDayAttendanceDetails`) | `Hrms_Sp_DailyAttendanceReport`, `USP_Report_TimeAttendance_*`, `USP_GetAttendanceForPayroll`, `sp_vw_AttendanceRegularizationSummaryReports`, `USP_ClaimOT_*`, `USP_ClaimCompOff_Report`, `USP_OT_*`, `USP_ClaimLocum_Report`, `USP_ClaimPH_Report`, `SP_GetCheckinCheckoutTimeForAllEmployee`, `Sp_GetEmpDailyAbsentRpt`, `SP_RPT_EmpCheckInCheckOut`, `Sp_GetEmpAttendanceDetails`, `SP_Report_TimeAndAttendance_LateInEarlyOutReport` |
-| Performance Assessment | `POST getAppraisalRatingReport`, `getCompetencyCategoryReport`, `getEmployeeAppraisalReport`; `GET getAppraisalCycleList` | `USP_Report_PerfAssessment_*`, `SP_PMS_GetEmployeeAppraisalReport`, `sp_GetPMSAppraisalCycles` |
-| Separation | `POST getSeparationsReport`, `getExitInterviewReport`, `getSeparationClearanceReport` | `USP_Report_Separation_Separations`, `USP_Report_Separation_ExitInterview`, `Usp_SeparationClearanceReport` |
-| Confirmation | `POST getConfirmationStatusReport` | `USP_Report_Confirmation_ConfirmationStatus` |
-| Custom Reports | `POST getRoleWiseAccessReport`, `getWorkFlowGroupReport` | Role-wise access is **dynamic SQL** over `vw_RoleWiseMenuReport` / `vw_RoleWiseStaticReport` (no SP). Workflow group → `USP_Report_Custom_WorkFlowGroup` |
-| Admin Reports | `POST getAuditLogHistoryReport`, `getEmployeeSearchPurposeReport`, `getDeletedPersonalInfoAuditLogReport`, `getUserAccessRightsReport`, `getDataPrivacyAcknowledgmentReport` | `USP_Report_Admin_*`, `Sp_UserAccessRights_Rpt`, `USP_DataPrivacyAcknowledgement_Report` |
-| ESS | `POST getBenefitVouchersEssReport`, `getHelpDeskReport`; `GET getVoucherTypes` | `USP_Report_EmployeeInfo_BenefitVouchers`, `USP_Report_ESS_HelpDesk`, `SP_AdminESS_GetVoucherTypes` |
-| BGV | `POST getPreEmploymentReport`, `getPostEmploymentReport` | `USP_Report_BGV_PreEmployment`, `USP_Report_BGV_PostEmployment` |
-| Asset | `POST getAssetMappingReport` | `SP_RPT_GetAssetMappingDetails` |
-| Compensation | `POST getEmployeeCompensationReport`, `getCandidateCompensationReport`; `GET getCandidateListForReports` | `SP_RPT_GetEmployeeCompensation`, `SP_RPT_GetCandidateCompensation`, `SP_RPT_GetAllCandidateDetails` |
-| Recruitment | `POST getRRSFieldsReport`, `getCandidateFieldsReport`, `getRRSCandidateNames`; lookup GETs | `USP_Report_Recruitment_RRSFields`, `USP_Vw_RRSCandidateFieldsReport`, `SP_RPT_GetTechnology`, `SP_RPT_GetRRSCreators`, `Sp_RRS_GetJobLocation`, `Sp_Getbillingtype`, `SP_GetRRSRecruiterNames`, `SP_RPT_GetRRSCandidateStatus`, `SP_RPT_GetRRSInterviewPanelName`, `SP_RPT_GetCandidateInterviewStatus`, `SP_RPT_GetRRSCandidateNames` |
-
-`HRMS.Shared/HRMS.ReportBuilder/AdminReportBuilder.cs` is the Telerik **Reporting** class used by Static Reports, not this page.
-
-Report Center routes on the same `Reports.js` router (`getScheduledReportsList`, `getDelCustomReports`, `updateCustomReportsById`, …) are **not** called from this host. Traditional Reports reuses many of the same runners from `main-traditional.tsx`.
+`HRMS.Shared/HRMS.ReportBuilder/AdminReportBuilder.cs` is the Telerik Reporting class used by Static Reports.
 
 ## API endpoints
 
-All of the following require `Authorize` (JWT). Success is typically HTTP 200 with a raw recordset array (not `ActionResult`). Validation failures on the Leave save/run family return HTTP 400 from `validateRequestData`. `LoginEmployeeId` on POSTs that use `taEndpointWithLogin` / the Leave generators is overwritten from the token (`req.EID`), not trusted from the client.
-
-### Shared (this page always uses these)
-
-| Verb | Route | Parameters | Purpose | Source |
-|---|---|---|---|---|
-| GET | `/api/reports/getMenuTabsByMenuName` | `MenuName` string **required** (query). This page sends `Report Designer`. | MenuId + TabName→TabId registry. Returns `{ MenuId: null, Tabs: [] }` unless exactly one distinct MenuId. | `Reports.js:112`, `reportsController.js:764` |
-| GET | `/api/dashBoard/GetPermissionRoleTabDetails` | `EmployerId` int **required**, `RoleId` int **required** | Role tab grants | `DashBoardRoutes.js:61`, `dashBoardDAL.js:854` |
-| GET | `/api/dashBoard/GetPermissionUserTabDetailsByuserId` | `EmployerId` int **required**, `UserId` int **required** | User tab grants | `DashBoardRoutes.js:60`, `dashBoardDAL.js:839` |
-| GET | `/api/reports/getReportFields` | `EmployerId` string **required** (query). `FormName` string optional (DAL defaults `LEAVEREPORTS`). | Available fields | `Reports.js:139`, `validateRequestData.js:6`, `get-report-fields.ts:9` |
-| GET | `/api/reports/getReportNames` | `ReportName` string **required** (module name) | Child-tab intersection with configured names | `Reports.js:114`, `validateRequestData.js:283` |
-| GET | `/api/reports/getReportCategories` | none | Save-dialog categories | `Reports.js:142`, `reportsController.js:353` |
-| GET | `/api/reports/getReportTitles` | `EmployerId` **required**, `ReportCategory` numeric **required**, `ReportSection` string **required** | Duplicate-title check | `Reports.js:115`, `validateRequestData.js:292` |
-| GET | `/api/entity/getRoles` | `employerId` (Entity controller; React sends `employerId`) | Save-dialog Report Section = defined role names | `EntityRoutes.js:8`, `GetRolesParamters.js:11` |
-| GET | `/api/reports/getEmployeeListForReports` | `EmployerId` **required**, `LoginEmployeeId` **required** | Criteria employee picker | `Reports.js:12` |
-| GET | `/api/reports/getRecipientListForReports` | `EmployerId` **required** | Auto-send recipients (`SP_RPT_GetAllEmployeeDetails`, employer only — not the same list as the criteria picker) | `Reports.js:15` |
-| GET | `/api/reports/getOrgHierarchyEmployeeIds` | `EmployeeId` string **required** | Manager section scope | `Reports.js:113`, `reportsController.js:749` |
-| GET | `/api/dashBoard/GetGlobalAccessEmployerList` | `employeeId` **required** | Organization picker | `DashBoardRoutes.js:59` |
-| GET | `/api/dashBoard/GetEmployerBusinessUnitLabel` | `employerId` **required** | Tenant BU label | `DashBoardRoutes.js:288` |
-| POST | `/api/reports/saveCustomReport` | Body **required**: `ReportOrigin`, `ReportTitle`, `Section` strings; `Categoryid` numeric; `Query` string; `CreatedBy` numeric; `EmployerId`. Optional: `GroupBy`, `IsAggreagateApplied` (`Y`/`N`), `ReportFilters`, `IsAllowGlobalAccess` (`Y`/`N`), `ReportEmployerIds` | Insert `TCustomReports`, return `TransId` | `Reports.js:150`, `validateRequestData.js:73`, `leave-reports.ts` `SaveCustomReportPayload` |
-| POST | `/api/reports/saveReportSchedule` | Body **required**: `ReportBuilderRecurranceId` numeric, `EmployerId`. Optional recurrence/email fields (`IsDaily`, `StartDate`, `Recipents`, `Subject`, …). React sends `IsEnable: false`, `IsDeleted: true` | Insert/update schedule | `Reports.js:151`, `validateRequestData.js:98`, `scheduler.ts:112` |
-
-Deprecated alias: `GET /api/reports/getLeaveReportFields` is the same handler as `getReportFields`.
-
-### Leave runners (validated bodies)
-
-| Verb | Route | Parameters | Purpose | Source |
-|---|---|---|---|---|
-| POST | `/api/reports/generateLeaveReport` | Body **required**: `EmployerId`, `ParamList`, and either `FromDate`+`ToDate` **or** `LeaveInitiatedFromDate`+`LeaveInitiatedToDate`. Optional: `IsActive`, `EmpIds`, `Organizationunitid`, `Employmentstatusid`, `Locationid`, `Fromdateofjoining`, `Todateofjoining`, `LeaveStatus` (`boolean \| null`). `LoginEmployeeId` set from JWT. | Leave extract | `Reports.js:143`, `validateRequestData.js:17`, `GenerateReportPayload` in `leave-reports.ts:125` |
-| POST | `/api/reports/generateLeaveRangeReport` | same as Leave | Leave Range | `Reports.js:147` |
-| POST | `/api/reports/generatePendingApprovalsReport` | same as Leave | Pending Approvals | `Reports.js:148` |
-| POST | `/api/reports/generateLeaveLedgerReport` | Body **required**: `EmployerId`, `FromDate`, `ToDate` (non-empty), `ParamList`. Optional filters as above. | Leave Ledger | `Reports.js:145`, `validateRequestData.js:44` |
-| POST | `/api/reports/generateLeaveEncashmentReport` | same as Ledger | Leave Encashment | `Reports.js:149` |
-| POST | `/api/reports/generateLeaveSummaryReport` | Body **required**: `EmployerId`, `ParamList`. No date pair. | Leave Summary | `Reports.js:146`, `validateRequestData.js:62` |
-
-### Other category runners
-
-These are mounted in `Reports.js` and called from `src/apis/*-report.ts`. Most POSTs take a filter body (`EmployerId` / `EmployerIds`, `ParamList` or `ColumnList`/`WhereClause`, date and org csv fields). They do **not** go through `validateRequestData` except where noted above. Representative required fields:
-
-| Verb | Route | Key parameters | Purpose | Source |
-|---|---|---|---|---|
-| POST | `/api/reports/getEmployeeDetails` | `EmployerId`, `columnsToFetch`, `WhereClause`, `groupByClause`; `LoginEmployeeId` from JWT | Employee Details | `Reports.js:11`, `employee-info-report.ts:38` |
-| POST | `/api/reports/getEmployeeFullInfoDetails` | `ColumnList`, `WhereClause`, `EmployerId`, `EmployerIds`; `LoginEmployeeId` from JWT | Employee Full Information | `Reports.js:16`, `employee-info-report.ts:48` |
-| POST | `/api/reports/getFamilyDetailsReport` (and Education/Policy/Passport/Statutory/BenefitVouchers) | `LoginEmployeeId` (JWT on family), `EmployerIds`, `ParamList`, status/emp/BU/location/DOJ csv | Employee Info `infoSp` family | `Reports.js:22-27`, `employee-info-report.ts:78` |
-| GET | `/api/reports/getEmployeeCompetency` | query: `EmployerId`, `LoginEmployeeId`, `IsActive`, `EmpIds`, org/location/DOJ | Competency | `Reports.js:85`, `validateRequestData` `getEmployeeCompetency` |
-| GET | `/api/reports/getWorkLocationReport` | query: `LoginEmployeeId`, `EmployerId`, `Status`, dates, ids | Work Location | `Reports.js:17` |
-| POST | `/api/reports/generateViewReport` | `ReportKey`, `Columns`, org/emp csv, `LoginEmployeeId` from JWT | Allow-listed view SQL; unused by current Employee Info defs | `Reports.js:18`, `employee-info-report.ts:109` |
-| POST | `/api/reports/getDailyAttendanceReport` and sibling T&A POSTs in `Reports.js:30-43` | filter body (`EmployerId`, `FromDate`, `ToDate`, `ParamList`, …); some stamp JWT | Time & Attendance | `time-attendance-report.ts`, `time-attendance-reports.ts:71` |
-| GET | `/api/reports/getCheckinCheckoutDetails`, `getEmployeeDailyAbsentRpt`, `getEmpCheckinCheckout`, `getHalfFullDayAttendanceDetails` | query dates + `EmployerId` + `IsActive` (see `empCheckinCheckout` validator) | T&A GET leftovers matching legacy | `Reports.js:88-101`, `time-attendance-report.ts:69-122` |
-| POST | `/api/reports/getAppraisalRatingReport`, `getCompetencyCategoryReport`, `getEmployeeAppraisalReport` | org + appraisal cycle; Competency also dates; Employee Appraisal single `EmployerId` + `ColumnList` | Performance Assessment | `Reports.js:46-48`, `performance-assessment-report.ts` |
-| GET | `/api/reports/getAppraisalCycleList` | `EmployerId` | Cycle dropdown | `Reports.js:49` |
-| POST | `/api/reports/getSeparationsReport`, `getExitInterviewReport`, `getSeparationClearanceReport` | standard criteria + LWD/report-data dates (`ReportFromDate`/`ReportToDate` on clearance) | Separation | `Reports.js:52-54`, `separation-report.ts` |
-| POST | `/api/reports/getConfirmationStatusReport` | standard criteria, no report-data range | Confirmation | `Reports.js:57` |
-| POST | `/api/reports/getRoleWiseAccessReport` | `EmployerId`, `ReportKey` (`roleWiseMenuAccess` / `roleWiseReportAccess`) | Custom role-wise pivot (dynamic SQL) | `Reports.js:59`, `custom-report.ts` |
-| POST | `/api/reports/getWorkFlowGroupReport` | standard criteria + `ParamList` | Workflow group | `Reports.js:58` |
-| POST | `/api/reports/getAuditLogHistoryReport` and sibling Admin POSTs | criteria + date range; User Access Rights uses as-on date; Data Privacy uses acknowledgment dates | Admin Reports | `Reports.js:60-64`, `admin-report.ts` |
-| POST | `/api/reports/getBenefitVouchersEssReport`, `getHelpDeskReport` | voucher type/month or initiated-on range | ESS | `Reports.js:67-68` |
-| GET | `/api/reports/getVoucherTypes` | `EmployerId` | ESS voucher dropdown | `Reports.js:74` |
-| POST | `/api/reports/getPreEmploymentReport`, `getPostEmploymentReport` | Pre: dates + employer only. Post: standard criteria | BGV | `Reports.js:69-70` |
-| POST | `/api/reports/getAssetMappingReport` | `LoginEmployeeid`, `FromDate`, `ToDate`, `Employerid` (four SP params) | Asset | `Reports.js:71`, `asset-reports.ts:7` |
-| POST | `/api/reports/getEmployeeCompensationReport`, `getCandidateCompensationReport` | employee vs candidate picker | Compensation | `Reports.js:72-73` |
-| GET | `/api/reports/getCandidateListForReports` | `EmployerId` | Candidate picker | `Reports.js:75` |
-| POST | `/api/reports/getRRSFieldsReport`, `getCandidateFieldsReport`, `getRRSCandidateNames` | recruitment criteria (skills, creator, billing, dates, …) | Recruitment | `Reports.js:78-83` |
-| GET | `/api/reports/getTechnology`, `getRRSCreators`, `getRRSJobLocations`, `getRRSBillingTypes`, `getRRSRecruiterNames`, `getRRSCandidateStatus`, `getRRSInterviewPanelName`, `getCndInterviewStatus` | typically `EmployerId` / `Employerid`; job locations also `LoginEmployeeId` | Recruitment lookups | `lookups.ts:171-205` |
-
-Not used by this host (same router, other pages): `GET /api/reports/getScheduledReportsList`, `getScheduledReportByTransId`, `getCustomReports`, `getCustomReportsForDelete`, `getReportCountForDel`; `PUT updateCustomReportsById`, `updateReportScheduleEnable`; `DELETE getDelCustomReports`; `POST executeCustomReport`. Those belong to Report Center / Traditional Reports.
+This page has no Web API and no `[WebMethod]`. Search, field load, save, and schedule are postbacks (Telerik `RadAjaxPanel` included). Core API `/api/reports` belongs to the React **Report Builder** host.
 
 ## Stored procedures & tables involved
 
-No domain wiki page covers this feature. Catalog one-liners below cite `llm-wiki/reference/tables/hrms.md` where a row exists. Scheduler tables are **absent** from that catalog. `llm-wiki/architecture/module-catalog.md` documents a **different** reporting engine (`OV_Rule_*` dashboard cards), not this builder.
-
-Builder persistence, field metadata, and this page's own tab registry:
+No domain wiki page covers this feature. Catalog one-liners cite `llm-wiki/reference/tables/hrms.md` where a row exists. Scheduler tables are absent from that catalog. `llm-wiki/architecture/module-catalog.md` documents a different reporting engine (`OV_Rule_*` dashboard cards).
 
 | Object | File path | Purpose | Wiki |
 |---|---|---|---|
 | `TCustomReports` | `HRMS-DATABASE/HRMS/TABLES/TCustomReports.sql` | Saved report definition (query, filters, section, category). No FK declared. | `llm-wiki/reference/tables/hrms.md` |
-| `TReportCategories` | `…/TABLES/TReportCategories.sql` | Enabled category lookup for the save dialog. No FK declared. | same |
-| `TFields` | `…/TABLES/TFields.sql` | Form field registry (`FormName` / `DisplayName` / `DBColumnname`). No FK declared. | same |
-| `TEmployeeDetail_Fields` | `…/TABLES/TEmployeeDetail_Fields.sql` | Centralised employee-detail fields joined by `SP_GetTemplateFields` for some forms. FKs to `TEmployeeDetail_Section`, `TFieldType_LookUp`, `TAttachmentCategory`. | same |
-| `TReportBuilderRecurranceSchedule` | `…/DDL/TReportBuilderRecurranceSchedule.sql` | Recurrence + recipients keyed on `ReportBuilderRecurranceId`. No FK declared. | — |
-| `TReportBuilderRecurranceScheduleHistory` | `…/DDL/64176/DDL - TReportBuilderRecurranceScheduleHistory.sql` | Snapshot of a schedule. No FK declared. | — |
+| `TReportCategories` | `…/TABLES/TReportCategories.sql` | Category lookup for the save dialog. No FK declared. | same |
+| `TFields` | `…/TABLES/TFields.sql` | Form field registry. No FK declared. | same |
+| `TEmployeeDetail_Fields` | `…/TABLES/TEmployeeDetail_Fields.sql` | Employee-detail fields joined by `SP_GetTemplateFields` for some forms. FKs to `TEmployeeDetail_Section`, `TFieldType_LookUp`, `TAttachmentCategory`. | same |
+| `TReportBuilderRecurranceSchedule` | `…/DDL/TReportBuilderRecurranceSchedule.sql` | Recurrence and recipients. No FK declared. | — |
+| `TReportBuilderRecurranceScheduleHistory` | `…/DDL/64176/DDL - TReportBuilderRecurranceScheduleHistory.sql` | Schedule snapshot. No FK declared. | — |
 | `TReportBuilderSchedulerLog` | `…/DDL/64176/DDL - TReportBuilderSchedulerLog.sql` | Scheduler run log. No FK declared. | — |
-| `TReportRecurranceHistory` | `…/DDL/64176/DDL - TReportRecurranceHistory.sql` | Per-run history / email queue hook. No FK declared. | — |
-| `tMenuDetails` / `TTabDetails` / `TRoleTabDetails` / `TUserTabDetails` / `TDynamicMenuHierarchy` | `…/TABLES/` + `DML/152229/TTabDetails.sql` | Sidebar item 1310 and category-tab grants 571–583. | `hrms.md` |
-| `SP_GetTemplateFields` | `…/STOREPROCEDURE/SP_GetTemplateFields.sql` | SELECT field templates for `RequestType=REPORTS` | — |
-| `SP_GetReportCategories` | `…/SP_GetReportCategories.sql` | SELECT enabled `TReportCategories` | — |
-| `SP_InsertCustomReports` | `…/SP_InsertCustomReports.sql` | INSERT `TCustomReports`, return `TransId` | — |
-| `SP_RPT_GetReportTitles` | `…/STOREPROCEDURE/` | Titles for duplicate check | — |
-| `USP_ReportBuilderScheduler_SaveUpdate` | `…/USP_ReportBuilderScheduler_SaveUpdate.sql` | INSERT/UPDATE schedule | — |
-| `SP_AdminRoleM_GetRoles` | `…/STOREPROCEDURE/` | Section dropdown = defined roles | — |
-| `SP_RPT_GetEmployeeDetails` / `SP_RPT_GetAllEmployeeDetails` | same | Criteria employees / schedule recipients | — |
-| `Sp_AdminRoleM_GetTabRoleDet` / `Sp_GetTabUserDetails` | same | Tab grants | — |
-| `SP_GetGlobalAccessEmployerList` | same | Organization picker | — |
-| `fn_getorghierarchybyemployeeid` | `…/FUNCTIONS/` | Manager employee-id scope | — |
+| `TReportRecurranceHistory` | `…/DDL/64176/DDL - TReportRecurranceHistory.sql` | Per-run history. No FK declared. | — |
+| `tMenuDetails` / `TTabDetails` / `TRoleTabDetails` / `TUserTabDetails` | `…/TABLES/` | Menu 1310 and its tab rows; this page filters grants for menu 55. `TRoleTabDetails` and `TUserTabDetails` declare FK `TabId` → `TTabDetails`. `TTabDetails` declares no FK to `tMenuDetails`. | `hrms.md` |
+| `SP_GetTemplateFields` | `…/STOREPROCEDURE/SP_GetTemplateFields.sql` | Column list for `RequestType=REPORTS` | — |
+| `SP_GetReportCategories` | `…/STOREPROCEDURE/SP_GetReportCategories.sql` | Enabled categories | — |
+| `SP_InsertCustomReports` | `…/STOREPROCEDURE/SP_InsertCustomReports.sql` | INSERT `TCustomReports`, return `TransId` | — |
+| `SP_RPT_GetReportTitles` | `…/STOREPROCEDURE/` | Duplicate-title check | — |
+| `USP_ReportBuilderScheduler_SaveUpdate` | `…/STOREPROCEDURE/USP_ReportBuilderScheduler_SaveUpdate.sql` | INSERT/UPDATE schedule | — |
+| `SP_AdminRoleM_GetRoles` | `…/STOREPROCEDURE/` | Section dropdown | — |
+| `Sp_AdminRoleM_GetTabRoleDet` / `Sp_GetTabUserDetails` | `…/STOREPROCEDURE/` | Tab grants loaded into session | — |
 
-Category runners (read-only extracts; sources are the owning domain tables, not the builder schema). All under `HRMS-DATABASE/HRMS/STOREPROCEDURE/` unless noted:
+Category procedures listed in the call-chain table live under `HRMS-DATABASE/HRMS/STOREPROCEDURE/` (and `Stored Procedures/` where that folder holds the object). View-SQL children read the views named above; those views are the database object, not a `USP_Report_*` wrapper.
 
-| Object | Purpose |
-|---|---|
-| `USP_Report_Leave_LeaveReport` / `_LeaveSummary` / `_LeaveLedger` / `_LeaveRange` / `_PendingApprovals` / `_LeaveEncashmment` | Leave category |
-| `USp_GetEmployeeReports` / `USp_GetEmployeeFullInfoReports` / `USP_Report_EmployeeInfo_*` / `SP_RPT_EmpCompetency` / `SP_RPT_vw_WorkLocationReport` | Employee Information |
-| `Hrms_Sp_DailyAttendanceReport`, `USP_Report_TimeAttendance_*`, `USP_GetAttendanceForPayroll`, `sp_vw_AttendanceRegularizationSummaryReports`, `USP_ClaimOT_*`, `USP_ClaimCompOff_Report`, `USP_OT_*`, `USP_ClaimLocum_Report`, `USP_ClaimPH_Report`, `SP_GetCheckinCheckoutTimeForAllEmployee`, `Sp_GetEmpDailyAbsentRpt`, `SP_RPT_EmpCheckInCheckOut`, `Sp_GetEmpAttendanceDetails`, `SP_Report_TimeAndAttendance_LateInEarlyOutReport` | Time & Attendance |
-| `USP_Report_PerfAssessment_*`, `SP_PMS_GetEmployeeAppraisalReport`, `sp_GetPMSAppraisalCycles` | Performance Assessment |
-| `USP_Report_Separation_*`, `Usp_SeparationClearanceReport` | Separation |
-| `USP_Report_Confirmation_ConfirmationStatus` | Confirmation |
-| `USP_Report_Custom_WorkFlowGroup` | Custom Reports (workflow group). Role-wise access is view SQL, not this SP. |
-| `USP_Report_Admin_*`, `Sp_UserAccessRights_Rpt`, `USP_DataPrivacyAcknowledgement_Report` | Admin Reports |
-| `USP_Report_ESS_HelpDesk`, `SP_AdminESS_GetVoucherTypes` | ESS |
-| `USP_Report_BGV_PreEmployment` / `_PostEmployment` | BGV |
-| `SP_RPT_GetAssetMappingDetails` | Asset |
-| `SP_RPT_GetEmployeeCompensation` / `SP_RPT_GetCandidateCompensation` | Compensation |
-| `USP_Report_Recruitment_RRSFields`, `USP_Vw_RRSCandidateFieldsReport` | Recruitment |
+`DML/152229/TTabDetails.sql` inserts TabIds 571–583 for menu name `Report Designer`. DEV also has TabId **584** Conference Room Booking and TabId **636** Profile Completion on MenuId 1310. Neither name is a `RadTab` on `AdminReports.aspx`.
 
 ## Table relationships
 
-No domain `erDiagram` exists. Edges below are either declared FKs on `CREATE TABLE` or logical keys with **no FK declared** (same convention as other feature guides). Category-runner source tables (leave request, attendance, RRS, …) are omitted — they belong to those domains. This is the same persistence model as WebForms Report Builder; the extra objects are this page's tab registry.
+No domain `erDiagram` exists. Edges are declared FKs, or logical keys with **no FK declared**. Category source tables (leave request, attendance, RRS, and so on) are omitted.
 
 ```mermaid
 erDiagram
   tMenuDetails ||--o{ TTabDetails : "MenuId (no FK declared)"
-  TTabDetails ||--o{ TRoleTabDetails : "TabId (wiki TTabDetails)"
-  TTabDetails ||--o{ TUserTabDetails : "TabId (wiki TTabDetails)"
+  TTabDetails ||--o{ TRoleTabDetails : "TabId FK_TRoleTabDetails_Tabid"
+  TTabDetails ||--o{ TUserTabDetails : "TabId FK_UserTabid"
   TReportCategories ||--o{ TCustomReports : "Categoryid (no FK declared)"
   TCustomReports ||--o{ TReportBuilderRecurranceSchedule : "Transid to ReportBuilderRecurranceId (no FK declared)"
   TReportBuilderRecurranceSchedule ||--o{ TReportBuilderRecurranceScheduleHistory : "ReportBuilderRecurranceScheduleId (no FK declared)"
   TReportBuilderRecurranceSchedule ||--o{ TReportRecurranceHistory : "logical schedule run (no FK declared)"
   TFields ||--o{ TCustomReports : "FormName and Query column keys (no FK declared)"
-  TEmployeeDetail_Section ||--o{ TEmployeeDetail_Fields : "SectionID (FK_TEDS_SectionID)"
-  TFieldType_LookUp ||--o{ TEmployeeDetail_Fields : "FieldTypeID (FK_TFLL_FieldTypeID)"
-  TAttachmentCategory ||--o{ TEmployeeDetail_Fields : "AttachmentCategoryID (FK_TAC_ID)"
+  TEmployeeDetail_Section ||--o{ TEmployeeDetail_Fields : "SectionID FK_TEDS_SectionID"
+  TFieldType_LookUp ||--o{ TEmployeeDetail_Fields : "FieldTypeID FK_TFLL_FieldTypeID"
+  TAttachmentCategory ||--o{ TEmployeeDetail_Fields : "AttachmentCategoryID FK_TAC_ID"
 ```
 
-`TFields` and `TEmployeeDetail_Fields` are SELECT sources for `SP_GetTemplateFields`, not children of `TCustomReports`. `TReportBuilderSchedulerLog` has no declared FK to the schedule table.
+`TFields` and `TEmployeeDetail_Fields` are SELECT sources for `SP_GetTemplateFields`. `TReportBuilderSchedulerLog` has no declared FK to the schedule table.
 
 ## Known gaps
 
-- **Filename vs menu name.** Sidebar **Report Designer** opens `Reports_React/ReportBuilder.aspx`, which titles itself "Report Builder" (`ReportBuilder.aspx` `Page Title`, `App.tsx` `PageHeader` crumbs). Sidebar **Report Builder** is the WebForms `AdminReports.aspx`. `migration.md` records both.
-- **Dead file.** `HRM/Reports/ReportBuilder.aspx` (older Telerik wizard) is on disk and **not** compiled in `HRMS.Web.csproj`.
-- **SystemModel-2 drift.** `domain/contexts/reporting.md` (2026-07-24) still says Reports_React does not enforce category-level permission; `useTabPermissions` now filters on DB grants for menu name Report Designer. The same page lists `AdminReports.aspx` under the Telerik engine; that page is ReportDAL/SP, not `AdminReportBuilder`. `behavior/workflows/report-generation.md` (2026-07-10) still says only Leave is migrated; `report-categories.ts` has all 13 `implemented: true`.
-- **Stale comment.** `ReportCategories.tsx` still mentions menu 55; runtime uses `'Report Designer'`.
-- **No llm-wiki domain page.** Scheduler tables are missing from `llm-wiki/reference/tables/hrms.md`. `module-catalog.md` "Reporting rule engine" is the dashboard `OV_Rule_*` family, not this builder.
-- **Role-wise Custom Reports** run dynamic SQL over views inside `reportsDAL.getRoleWiseAccessReport`, not a named `USP_Report_*`.
-- **`generateViewReport`** still allow-lists several Employee Information views, but current `EMPLOYEE_INFO_REPORTS` defs no longer set `path: 'view'`.
-- **Save exclusions.** BGV, Asset, and Compensation cannot save (legacy `hideTabControls`); Auto Send on this page inserts a disabled schedule (`IsEnable=false`, `IsDeleted=true`) until Manage Reports / Report Center enables it.
-- **Report Center / Manage Reports / Traditional Reports overlap.** List/edit/pause/delete and running a saved definition are not this page, even though they share `/api/reports` and `TCustomReports`.
-- **Scheduler job** `ReportBuilderEmailSender.cs` emails due schedules; it is not invoked from this host.
-- **Live DEV menu query** was not re-run in this pass (`sequelize` unresolved from the explorer script). MenuId 1310 / tabs 571–583 come from `migration.md` plus `DML/152229/TTabDetails.sql`, matching the 2026-07-30 DEV check cited in `tab-permissions.ts`.
+- **Menu id vs grants.** Sidebar Report Designer is MenuId 1310 and opens `AdminReports.aspx`. `showHideAllTab` calls `GetTabsByMenu(55)`. Grants stored only on TabIds 571–583 do not match the RadTab values this page stamps from menu 55.
+- **Extra tabs on menu 1310.** DEV `TTabDetails` also has Conference Room Booking (584) and Profile Completion (636). The aspx has no matching parent tab.
+- **Page title.** `AdminReports.aspx` `Page Title` is "Report Builder". The React file `Reports_React/ReportBuilder.aspx` has `Page Title` "Report Designer" and is the Menu 55 URL for 224 employers.
+- **`getCategoryId` (`AdminReports.aspx.cs:1838`)** maps only Recruitment, Employee Information, Time & Attendance, and Leave. Any other save-dialog category text leaves `Categoryid` at 0.
+- **`SP_GetPMSEmployeeAppraisalReport`** is called from `ReportDAL.ExecuteEmployeeAppraisalReportBySessionID` (`ReportDAL.cs:191`). `AdminReports.aspx.cs` does not call that method. Employee Appraisal on this page uses `SP_PMS_GetEmployeeAppraisalReport`.
+- **View SQL.** Family, certification, policy, passport, statutory, separation, exit interview, RRS Fields, confirmation, workflow group, role-wise access, several admin reports, ESS, and BGV run through `ExecuteQuery`, not a named `USP_Report_*`. The React Report Builder host has moved several of those to procedures.
+- **Recruitment analytics** (open positions, vacancy ageing, funnel, time to fill, time to hire, offer status, offer ageing, source reports) are on the React Report Builder page. This WebForms page runs RRS Fields and Candidate Fields only.
+- **FPF children** all call `SP_RPT_FPF_GetDisciplineRecords` and pass a different `FormName`.
+- **Day Wise Attendance** calls `SP_DayWiseAttendance` and then selects from `vw_DayWiseAttendance`.
+- **Auto Send** inserts the schedule disabled (`IsEnable=false`, `IsDeleted=true`) until Manage Reports or Report Center enables it.
+- **Scheduler job** `ReportBuilderEmailSender` is not invoked from this page.
+- **Dead file.** `HRM/Reports/ReportBuilder.aspx` is not in `HRMS.Web.csproj`.
+- **Stale comments.** `migration.md` and the comments in `tab-permissions.ts` / `report-categories.ts` still describe the React file as Report Designer on MenuId 1310. The constant `REPORT_DESIGNER_MENU_NAME` is the string `Report Builder` (PR 37375, merged 2026-12-16). DEV menu rows match that string: MenuId 55 is the React URL for 224 employers, and MenuId 1310 is `AdminReports.aspx`.
+- **No SystemModel-2 and no DB `llm-wiki` folder.** `module-catalog.md` "Reporting rule engine" is the dashboard `OV_Rule_*` family.
 
 ## Reference
 
-Confidence is **high** for the menu URL, the React host, and the Node save/run call chain (`ReportBuilder.aspx` → `Reports_React` → `/api/reports` → `reportsDAL` → SPs). Category-runner source tables were not re-derived line-by-line from every `USP_Report_*` body. Wiki catalog rows were reused, not rewritten.
+Confidence is **high** for the DEV menu URL (queried 2026-12-16), the WebForms postback chain, and the procedure or view each child bind method calls. Every `USP_Report_*` body was not re-read line by line. Wiki catalog rows were reused.
 
 ### SourceCode
 
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/ReportBuilder.aspx` (+ `.cs`)
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/App.tsx`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/components/ReportCategories.tsx`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/tab-permissions.ts`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/report-categories.ts`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/leave-reports.ts` (and sibling `*-reports.ts`)
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/save-report.ts`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/logic/scheduler.ts`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/hooks/useSaveReport.ts`
-- `HRMS.Web/HRMS.Web/HRM/Reports_React/src/core/http.ts`
-- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/Reports.js`
-- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/reportsController.js`
-- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/reportsDAL.js`
-- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Middlewares/validateRequestData.js`
-- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/Parameters/GetRolesParamters.js`
-- `migration.md` (`tMenuDetails` 55 → AdminReports, 1310 → Reports_React/ReportBuilder)
-- `docs/SystemModels/SystemModel-2/domain/contexts/reporting.md`
-- `docs/SystemModels/SystemModel-2/behavior/workflows/report-generation.md`
+- `HRMS.Web/HRMS.Web/HRM/Reports/AdminReports.aspx` (+ `.cs`)
+- `HRMS.Web/HRMS.Web/Common/Web.Common.Tab.cs`
+- `HRMS.Web/HRMS.Web/Common/TabRegistryHelper.cs`
+- `HRMS.Shared/HRMS.BusinessLayer/Reports/ReportBLL.cs`
+- `HRMS.Shared/HRMS.DataAccessLayer/Reports/ReportDAL.cs`
+- `HRMS.Shared/HRMS.DataAccessLayer/RoleManagement/RoleManagementDAL.cs`
+- `HRMS.Shared/HRMS.DataAccessLayer/DBHelper.cs`
+- `HRMS.Shared/HRMS.DataAccessLayer/DBConstant.cs`
+- `HRMS.Shared/HRMS.DataContract/Common/Enums.cs` (`ADMIN_REPORT_MENU_ID = 55`)
+- `HRMS.Web/HRMS.Web/HRMS.Web.csproj` (`AdminReports.aspx` compiled; `HRM/Reports/ReportBuilder.aspx` absent)
 - `HRMS.Scheduler/HRMS.BusinessLayer.Scheduler/ReportBuilderEmailSender.cs`
 
 ### TDG HRMS DB
 
-- `llm-wiki/reference/tables/hrms.md` (`TCustomReports`, `TReportCategories`, `TFields`, `TEmployeeDetail_Fields`, `TTabDetails`, `TRoleTabDetails`, `TUserTabDetails`)
-- `llm-wiki/architecture/module-catalog.md` (does **not** cover this builder)
+- DEV `tMenuDetails` / `TTabDetails` / `TDynamicMenuHierarchy` (read 2026-12-16): MenuId 9 Reports & Analytics, MenuId 1310 Report Designer → `AdminReports.aspx`, TabIds 571–583 plus 584 and 636
+- `llm-wiki/reference/tables/hrms.md` (Backstage mirror) for `TCustomReports`, `TReportCategories`, `TFields`, `TEmployeeDetail_Fields`, `TTabDetails`, `TRoleTabDetails`, `TUserTabDetails`
+- `llm-wiki/architecture/module-catalog.md` (does not cover this builder)
 - `HRMS-DATABASE/HRMS/TABLES/TCustomReports.sql`
-- `HRMS-DATABASE/HRMS/TABLES/TReportCategories.sql`
-- `HRMS-DATABASE/HRMS/TABLES/TFields.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TEmployeeDetail_Fields.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TRoleTabDetails.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TUserTabDetails.sql`
 - `HRMS-DATABASE/HRMS/DDL/TReportBuilderRecurranceSchedule.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetTemplateFields.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetReportCategories.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_InsertCustomReports.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_ReportBuilderScheduler_SaveUpdate.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_Report_Leave_LeaveReport.sql` (and sibling `USP_Report_*`)
-- `HRMS-DATABASE/HRMS/DML/152229/TTabDetails.sql` (Report Designer tabs 571–583)
+- `HRMS-DATABASE/HRMS/DML/152229/TTabDetails.sql`

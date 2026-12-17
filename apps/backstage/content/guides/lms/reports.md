@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-08-16
+last-analyzed: 2026-12-16
 menu: LMS
 submenu: Reports
 ---
@@ -96,7 +96,7 @@ sequenceDiagram
   participant SP as Stored procedure
   participant DB as Training database
 
-  Note over Coordinator,DB: Start - coordinator has a course's feedback scores on screen
+  Note over Coordinator,DB: Start - coordinator has a course feedback scores on screen
   Coordinator->>UI: pick training and Search
   UI->>App: GET /reports/getFeedbackEvaluationDetails
   App->>SP: Sp_TR_GetFeedbackEvaluationsDetails
@@ -298,17 +298,19 @@ erDiagram
 - **SPA talks v1, not v3.** `apiURLConstants.js` v3 report URLs are inside a block comment (`/*` at line 504 through `*/` at line 750). The sibling Trainings guide currently says the SPA is v3-only; that does not match this file as it sits today. v1 `authMiddleware.js` has JWT verification commented out.
 - **`GetFeedbackEvaluationDetails`** takes `employerIds` on the query string but the v1 DAL method only passes `pTrainingId` into `Sp_TR_GetFeedbackEvaluationsDetails`.
 - **`USP_RPT_GetPMSTNIReportDetails_New`** is still called from `GetPMSTNIReport` / `PMSTNIReports.js`, but that tab is commented out in `reports.js` and **no matching `.sql` file** exists under `HRMS-DATABASE/HRMS-TRAINING`.
+- **`CNST_PMS_TNI_REPORTS` (`TR023`)** is loaded in `reports.js` as `showPmsTniReports`, but the live PMS TNI tab gate is `adminTabVisibility || teamTabVisibility || userInfo.hasReportees` only — `showPmsTniReports` is unused for that tab (it was only wired into the commented-out `PMSTNIReports` tab).
 - **`*New.js` report components** (`myTrainingReportsNew.js`, `AdvanceReportNew.js`, …) are not imported by `reports.js`. Several of them call `GET_*_REPORT_NEW` constants that do not exist on the live v1 object.
 - **Standalone React routes** for Training Evaluation, Feedback Analysis Tracker, and the old Resource Tracker have no matching `.aspx` shell and are not LMS left-nav items. Whether anyone still deep-links them was not traced.
 - **`GET_TR_REPORT` / `GetReportResults`** is a dead constant: no route, no caller.
-- **`USP_Upcoming_Trainings_Report.sql`** exists in the DB repo and is not called from `reportsDAL.js`.
+- **`USP_Upcoming_Trainings_Report.sql`** and **`Sp_TR_GetAdvanceReportDetails_New.sql`** (plus dated `Sp_TR_GetAdvanceReportDetails_30Jan2023.sql`) exist in the DB repo and are not called from `reportsDAL.js`.
 - **`Sp_TR_GetSurveyReportData`** is a Manage Survey report, not this page.
+- **`HRMS.Core.WebAPI.Node` `reportsDAL.js`** is unrelated — LMS Reports terminate in `HRMS.Training.WebAPI.Node`.
 - **`TTrainingDocumentPreview`, `TTrainingEvaluation`, `TTrainingAssignment*`, TNI, and history tables** have no declared FKs to `TTraining` (same pattern as the Trainings guide).
 - Core HRMS `TMTrainings` / `TEmployeeTrainingInfo` are a different "training" concept.
 
 ## Reference
 
-Confidence is **medium**: every live tab was traced to a v1 DAL `file:line` and a named Training-DB procedure. Procedure bodies are large SELECTs (especially Advanced Report and PMS TNI); table lists come from those JOIN/FROM clauses rather than a domain `erDiagram` (none exists). The v1-vs-v3 live-path finding is from the current `apiURLConstants.js` comment fences.
+Confidence is **medium**: every live tab was re-traced on 2026-12-16 to a v1 DAL `file:line` and a named Training-DB procedure. Procedure bodies are large SELECTs (especially Advanced Report and PMS TNI); table lists come from those JOIN/FROM clauses rather than a domain `erDiagram` (none exists). The v1-vs-v3 live-path finding is from the current `apiURLConstants.js` comment fences.
 
 ### SourceCode
 

@@ -68,5 +68,8 @@ apps/backstage/content/error-trace/error-catalog.json
 # Backstage local SQLite stores (operator-console-only state, e.g. pull request "done" marks)
 apps/backstage/.data/
 
+# Local ADO Service Hook event store
+apps/az-webhook/.local/
+
 # Backstage gated-write Entra attribution log (DEV forensics; not an HRMS table)
 apps/backstage/.operator-writes/

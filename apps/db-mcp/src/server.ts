@@ -12,6 +12,9 @@ import { createGetObjectDetailsHandler } from './tools/get-object-details.js';
 import { createExecuteStoredProcedureHandler } from './tools/execute-stored-procedure.js';
 import { createGetStoredProcedureDependenciesHandler } from './tools/get-stored-procedure-dependencies.js';
 import { createGetStoredProcedureScriptHandler } from './tools/get-stored-procedure-script.js';
+import { createTraceErrorHandler } from './tools/trace-error.js';
+import { createPreviewErrorSetupHandler } from './tools/preview-error-setup.js';
+import { createApplyErrorSetupHandler } from './tools/apply-error-setup.js';
 import type { ToolCallback, ToolResult } from './tool-types.js';
 
 export function createServer(config: DatabaseMcpConfig): McpServer {
@@ -181,6 +184,58 @@ export function createServer(config: DatabaseMcpConfig): McpServer {
       dryRun: z.boolean().optional(),
     },
     createExecuteStoredProcedureHandler(config),
+  );
+
+  registerTool(
+    server,
+    'db_trace_error',
+    'Trace a client error message to its origin (catalog → local scan → live SP text). Returns condition excerpt, preconditions, reproduce plan, recipe, and feature routing for Setup data.',
+    {
+      query: z.string().min(2),
+      exactMatch: z.boolean().optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+      includeLocalScan: z.boolean().optional(),
+      includeLiveDb: z.boolean().optional(),
+      forceLiveDb: z.boolean().optional(),
+      enrichPlan: z.boolean().optional(),
+      enrichLimit: z.number().int().min(1).max(50).optional(),
+      employerId: z.number().int().positive().optional(),
+      employmentNumber: z.string().min(1).optional(),
+      catalogPath: z.string().min(1).optional(),
+    },
+    createTraceErrorHandler(config),
+  );
+
+  registerTool(
+    server,
+    'db_preview_error_setup',
+    'Preview Replica→DEV repro pack setup for an error-trace hit. Requires DB_MCP_ALLOW_ERROR_SETUP=true on db-mcp-dev. Returns a confirm token for db_apply_error_setup.',
+    {
+      employerId: z.number().int().positive(),
+      employmentNumber: z.string().min(1).nullable().optional(),
+      hit: z.object({
+        message: z.string().min(1),
+        path: z.string().min(1),
+        featureHint: z.string().nullable().optional(),
+        procedureName: z.string().nullable().optional(),
+        functionName: z.string().nullable().optional(),
+        conditionSummary: z.string(),
+        conditionExcerpt: z.string().nullable().optional(),
+        tables: z.array(z.string()).optional(),
+        layer: z.string().nullable().optional(),
+      }),
+    },
+    createPreviewErrorSetupHandler(config),
+  );
+
+  registerTool(
+    server,
+    'db_apply_error_setup',
+    'Apply a previously previewed error-trace repro pack on DEV. Pass the token from db_preview_error_setup. Refuses unless DB_MCP_ALLOW_ERROR_SETUP=true.',
+    {
+      token: z.string().min(1),
+    },
+    createApplyErrorSetupHandler(config),
   );
 
   return server;

@@ -31,9 +31,12 @@ export type {
   ProcedureParameterDescriptor,
   RelationshipMutationRequest,
   RoutineParameter,
+  SearchStoredProcedureTextRequest,
+  SearchStoredProcedureTextResult,
   StoredProcedureExecutionResult,
   StoredProcedureRequest,
   StoredProcedureInsight,
+  StoredProcedureTextMatch,
   TableConstraintRequest,
   DatabaseTrigger,
 } from './types.js';
@@ -60,6 +63,7 @@ export { getCatalog } from './catalog.js';
 export { getObjectDetails } from './object-details.js';
 export { executeSelect } from './execute-select.js';
 export { executeStoredProcedure, getStoredProcedureDependencies, getStoredProcedureScript } from './procedures.js';
+export { searchStoredProcedureText } from './search-procedure-text.js';
 export { createTable } from './mutations/create-table.js';
 export { alterTable } from './mutations/alter-table.js';
 export { addRelationship } from './mutations/add-relationship.js';

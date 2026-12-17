@@ -54,6 +54,9 @@ describe('createServer', () => {
         'db_get_stored_procedure_dependencies',
         'db_execute_select',
         'db_execute_stored_procedure',
+        'db_trace_error',
+        'db_preview_error_setup',
+        'db_apply_error_setup',
       ]);
     } finally {
       await session.close();

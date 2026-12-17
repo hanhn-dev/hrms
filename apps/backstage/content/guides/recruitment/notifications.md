@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-08-19
+last-analyzed: 2026-12-16
 menu: Recruitment
 submenu: Notifications
 ---
@@ -16,7 +16,7 @@ What they can do depends on the accordion:
 - **Hiring Approvals** (or **Hiring Approvals/RFI** when the employer is not on manual approval) — pending initiate-hiring rows. Clicking **Approve/Reject** leaves this page for the hiring-approval request screen, or opens Add / View Candidate when `IsManualApproval` is true. Clicking a name or RRS number opens the same overlays used by the other recruitment dashboards.
 - **Approved Shortlist Candidate** — recruiter’s shortlisted people who do not yet have a candidate id. **View Details** opens the candidate overlay with `approvedShortlist` set.
 - **RRS Pending Approval** — submitted requisitions waiting on this manager. The row action opens the RRS form (view, with comments when the action is Approve/Reject). This accordion does not post approve/reject itself.
-- **Document Builder** — pending `DocumentBuilderRecruitment` workflow rows. Tick rows, comment, then approve, reject, or reassign in place.
+- **Document Builder** — pending `DocumentBuilderRecruitment` workflow rows. Tick rows, comment, then approve, reject, or reassign in place. The live count procedure no longer calculates `RPI_DocumentBuilderRecruitment`, so this section stays closed unless that name still comes back with `ForMe` greater than zero from `THomePageNotifications`.
 - **Offer Pending For Review** — offer-approval queue. **Approve/Reject** encrypts the candidate id and leaves for the offer-approval request screen.
 - **On Hold Candidate** — mappings this person put on hold. Tick rows to approve or reject the hold, or extend the expiry date from a calendar popup.
 - **Request for Information** — recruiter inbox for hiring-approver RFIs stored in `TRecruitmentNotifications`. Opening a row loads the comment thread; the recruiter saves or submits a reply here.
@@ -30,9 +30,9 @@ What they can do depends on the accordion:
 - **Recruitment admin** — initiate-hiring-approval accordion (`RPI_InitiateHiringApproval`), fed by `TRecruitmentNotifications` rows with `RequestType = InitiateHiringApproval`.
 - **Global-access user** (`IsGlobalAccess = Y`) — organisation multi-select bound to grid id `NotificationDashboard_Grid`. Unlike the other recruitment dashboards, this picker does not persist the selection (`insertMultiOrg` is not called) and it starts with every organisation selected.
 
-There is **no** `llm-wiki/domain` lifecycle page for this inbox. Table one-liners live in `llm-wiki/reference/tables/hrms.md` (`TRecruitmentNotifications`, `TRequestWorkflows`, `THomePageNotifications`). Approve/reject for document builder (and the screens this page navigates to for hiring, RRS, and offer) reuse `llm-wiki/domain/approval-workflow.md`. SourceCode `docs/SystemModels/SystemModel-2/domain/contexts/recruitment.md` covers WebForms `HRM/Recruitment/` and **explicitly excludes** the React recruitment apps, so it does not name this live page. This guide is the application call chain those catalogs do not cover.
+There is **no** `llm-wiki/domain` lifecycle page for this inbox. Table one-liners live in `llm-wiki/reference/tables/hrms.md` (`TRecruitmentNotifications`, `TRequestWorkflows`, `THomePageNotifications`). Approve/reject for document builder (and the screens this page navigates to for hiring, RRS, and offer) reuse `llm-wiki/domain/approval-workflow.md`. `docs/SystemModels/SystemModel-2` is not in this SourceCode checkout, so it does not name the live page. This guide is the application call chain those catalogs do not cover.
 
-Sibling left-nav items **Recruitment Dashboard**, **RRS Dashboard**, **Sourcing Dashboard**, **Shortlisting Dashboard**, **Interview Dashboard**, **Candidate Referral**, **Candidate Dashboard**, **Resume Bank**, and **Candidate Login Link** are separate menu pages. Hiring approval, offer approval, initiate hiring, Add / View Candidate, and the RRS form are screens this inbox opens; they are not this menu item. Home-page and in-app deep links land here with `?NotificationId=` (numeric ids from other recruitment screens, or `RPI_*` strings for some accordions).
+The left-nav item is **Recruitment → Notifications** (menu value `616` in `Tmenudetails DML.sql`). Sibling items **Recruitment Dashboard**, **RRS Dashboard**, **Sourcing Dashboard**, **Shortlisting Dashboard**, **Interview Dashboard**, **Candidate Referral**, **Candidate Dashboard**, **Resume Bank**, and **Candidate Login Link** are separate menu pages. Hiring approval, offer approval, initiate hiring, Add / View Candidate, and the RRS form are screens this inbox opens; they are not this menu item. Home-page and in-app deep links land here with `?NotificationId=` (numeric ids from other recruitment screens, or `RPI_*` strings for some accordions).
 
 ## Workflow
 
@@ -45,7 +45,8 @@ flowchart TD
 
   SPA --> Cnt["GET /dashboard/getDashboardNotificationCount"]
   Cnt --> CntSP["SP_CM_GetNotificationCnt"]
-  CntSP --> Flat[("TNotificationCnt_Flat / THomePageNotifications")]
+  CntSP --> Flat[("TNotificationCnt_Flat")]
+  CntSP --> Home[("THomePageNotifications")]
   CntSP --> HoldCnt[("TRRSCandidateMapping OnHold")]
   CntSP --> AdminCnt[("TRecruitmentNotifications")]
   CntSP --> RfiCnt[("TRRSInquiryRecipients")]
@@ -119,7 +120,7 @@ flowchart TD
 
 ## Request journey
 
-This page is an inbox. The request that **starts** here is either opening the queue or deciding a row that this shell actually writes. Hiring, RRS, offer, and recruitment-admin initiate-hiring rows leave for other screens; those writes are not this menu item.
+This page is an inbox. The request that **starts** here is either opening the queue or deciding a row that this shell actually writes. Hiring, RRS, offer, and recruitment-admin initiate-hiring rows leave for other screens; those writes are not this menu item. On-hold is an in-page decision whose count is still computed inline.
 
 ```mermaid
 sequenceDiagram
@@ -136,22 +137,23 @@ sequenceDiagram
   App->>SP: SP_CM_GetNotificationCnt
   SP->>DB: Read For Me counts by RPI name
   SP-->>UI: Accordion totals
-  UI->>App: GET recruitment/getInitiateHiringDetails
-  App->>SP: SP_RRS_GetInitiateHiringForApproval
-  SP-->>UI: Hiring Approvals grid
+  UI->>App: GET recruitment/GetListofCandidatesOnhold
+  App->>SP: SP_GetOnHoldCandidatesList
+  SP-->>UI: On Hold grid
 
-  Note over User,DB: Start of an in-page decision - approver ticks document-builder rows
-  User->>UI: Approve, Reject, or Reassign
+  Note over User,DB: Start of an in-page decision - approver ticks on-hold rows
   alt Approve or Reject
-    UI->>App: POST recruitment/RecruitmentDocumentBuilderAprrovalReject
-    App->>SP: SP_CM_ApproveWorkflowRequest or SP_CM_RejectWorkflowRequest
-    SP->>DB: Advance TRequestWorkflows for DocumentBuilderRecruitment
-  else Reassign
-    UI->>App: POST recruitment/RecruitmentDocumentBuilderReassign
-    App->>SP: SP_CM_RequestReRoute
-    SP->>DB: Move pending workflow row to another employee
+    User->>UI: Approve or Reject
+    UI->>App: POST recruitment/updateOnHoldCandidateStatus
+    App->>SP: SP_RRS_UpdOnHoldCandidateStatus
+    SP->>DB: Update TRRSCandidateMapping and notify the candidate
+  else Extend expiry
+    User->>UI: pick a new expiry date
+    UI->>App: POST recruitment/UpdateOnHoldExpiry
+    App->>SP: SP_RRS_UpdCandidateMapping
+    SP->>DB: Write OnHoldExpiryDate
   end
-  Note over User,DB: End - document leaves this inbox or is routed to someone else
+  Note over User,DB: End - the hold is cleared, rejected, or given a new expiry
 ```
 
 A recruiter answering an RFI is a different request type and stays on this page.
@@ -174,16 +176,18 @@ sequenceDiagram
   UI->>App: POST recruitment/insertRecruiterRequestForInformationResponse
   App->>SP: SP_RRS_UpdateCommentOfReqForInformation
   SP->>DB: Write RecruiterComments and IsApproved
-  Note over Recruiter,DB: End - Save keeps IsApproved false, Submit closes the RFI
+  Note over Recruiter,DB: End - Save keeps IsApproved false, Submit sets IsApproved to 1
 ```
+
+Document-builder approve, reject, and reassign are also in-page writes (`SP_CM_ApproveWorkflowRequest`, `SP_CM_RejectWorkflowRequest`, `SP_CM_RequestReRoute` with `RequestType` `DocumentBuilderRecruitment`). The parent renders that accordion only when `RPI_DocumentBuilderRecruitment` has `ForMe` greater than zero, and the live count procedure does not calculate that name.
 
 ## Entry points
 
-> The live shell is `HRM/Recruitment_React/Notifications.aspx`, compiled in `HRMS.Web.csproj`, routed in `Areas/routes.js` to `Notifications.js`. Sibling `RNotifications.aspx` is the same React class (`Inherits="HRMS.Web.HRM.Recruitment_React.Notifications"`) but is **not** in the csproj. SourceCode `docs/SystemModels/SystemModel-2/domain/contexts/recruitment.md` documents WebForms `HRM/Recruitment/` only and excludes this React app.
+> The live shell is `HRM/Recruitment_React/Notifications.aspx`, compiled in `HRMS.Web.csproj`, routed in `Areas/routes.js` to `Notifications.js`. The shell loads the Vite bundle (`ViteManifestReader.GetEntryFileName()`). Sibling `RNotifications.aspx` (and `RNotifications.aspx.cs`) is the same React class (`Inherits="HRMS.Web.HRM.Recruitment_React.Notifications"`) but is **not** in the csproj. `docs/SystemModels/SystemModel-2` is not present in this SourceCode checkout.
 
 | UI page / API endpoint | Purpose |
 |---|---|
-| `HRM/Recruitment_React/Notifications.aspx` | WebForms shell. `Page_Load` stamps session identity into hidden fields, logs `ActivityDescription.RecruitmentNotifications`, loads `BuildJS/recruitment.min.js` |
+| `HRM/Recruitment_React/Notifications.aspx` | WebForms shell. `Page_Load` stamps session identity into hidden fields and decrypts `candId` when present. It does not call a stored procedure |
 | `Areas/Notifications/Notifications.js` | Inbox shell. Counts, org picker, hiring and approved-shortlist grids, hosts the other accordions |
 | `RRS_PendingApproval.js` | RRS pending accordion |
 | `PendingDocumentBuilderGridComponent.js` | Document-builder accordion plus in-place approve / reject / reassign |
@@ -192,7 +196,7 @@ sequenceDiagram
 | `RequestForInformation.js` | RFI accordion plus save / submit reply |
 | `BudgetApproval.js` + `BudgetSetup/BudgetApprovalRequest.js` | Budget accordion and overlay |
 | `InitiateHiringApproval.js` | Recruitment-admin initiate-hiring accordion |
-| `?NotificationId=` | Deep link. Numeric ids `12` / `13` / `33` / `42` / `46` auto-expand matching accordions. String ids `RPI_OnHoldCandidate`, `RPI_RequestforInformation`, `RPI_BudgetApprovals`, `RPI_InitiateHiringApproval` auto-expand those four. `checkNotificationId` is read and unused |
+| `?NotificationId=` | Deep link. Numeric ids `12` / `13` / `33` / `42` / `46` auto-expand matching accordions (`AppConstants`). String ids `RPI_OnHoldCandidate`, `RPI_RequestforInformation`, `RPI_BudgetApprovals`, `RPI_InitiateHiringApproval` auto-expand those four. `ON_HOLD_CANDIDATE` is declared twice; the string overwrites numeric `66`. `checkNotificationId` is read and unused |
 
 ## Code → database call chain
 
@@ -200,84 +204,86 @@ There is **no BLL layer** on most of this Node path. Document-builder approve/re
 
 | Entry point | DAL/BLL method (`file:line`) | Stored procedure |
 |---|---|---|
-| Page load | `Notifications.aspx.cs` `Page_Load` (`Notifications.aspx.cs:27-48`) | none |
-| Accordion visibility | `GetDashboardNotificationCount` (`dashboardController.js:153`, `dashBoardDAL.js:104`) | `SP_CM_GetNotificationCnt` |
-| Organisation picker | `GetOrganizationList` (`recruitmentController.js:233`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
-| Manual-approval title | `GetCustomerManualApprovalSettings` (`recruitmentController.js:3184`, `recruitmentDAL.js:8376`) | `USP_GetCustomerManualApprovalSettings` |
-| Hiring Approvals grid / column order | `GetInitiateHiringDetails` (`recruitmentController.js:3062`, `recruitmentDAL.js:8149`); `GetGridConfig` (`recruitmentController.js:2523`, `recruitmentDAL.js:6642`) | `SP_RRS_GetInitiateHiringForApproval`; `SP_RRS_GetGridConfig` (`InitiateHiring_Grid`) |
-| Hiring / candidate / shortlist click — encrypt | `EncryptValue` / encryption (`HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs`) | none (in-process encryption) |
-| Approved Shortlist grid | `GetApprovedShortlistCandidate` (`recruitmentController.js:3247`, `recruitmentDAL.js:8525`) | `SP_RRS_GetShortlistedCandidate` |
-| RRS Pending grid | `GetRRSPendingForApproval` (`recruitmentController.js:3071`, `recruitmentDAL.js:8165`) | `Sp_GetRrstoApprove` |
-| Document Builder grid | `GetDocumentBuilderData` (`recruitmentController.js:3257`, `recruitmentDAL.js:8478`) | `SP_PendingDocumentBuilderRecruitment` |
+| Page load | `Notifications.aspx.cs` `Page_Load` (`Notifications.aspx.cs:27-46`) | none |
+| Accordion visibility | `GetDashboardNotificationCount` (`dashboardController.js:155`, `dashBoardDAL.js:104`) | `SP_CM_GetNotificationCnt` |
+| Organisation picker | `GetOrganizationList` (`recruitmentController.js:235`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
+| Manual-approval title | `GetCustomerManualApprovalSettings` (`recruitmentController.js:3186`, `recruitmentDAL.js:8376`) | `USP_GetCustomerManualApprovalSettings` |
+| Hiring Approvals grid / column order | `GetInitiateHiringDetails` (`recruitmentController.js:3064`, `recruitmentDAL.js:8149`); `GetGridConfig` (`recruitmentController.js:2525`, `recruitmentDAL.js:6642`) | `SP_RRS_GetInitiateHiringForApproval`; `SP_RRS_GetGridConfig` (`InitiateHiring_Grid`) |
+| Hiring / candidate / shortlist click — encrypt | `EncryptValue` / `EncryptionValue` (`HRMS.WebAPI/Controllers/RecruitmentController.cs:550` and `:535`) | none (in-process encryption) |
+| Approved Shortlist grid | `GetApprovedShortlistCandidate` (`recruitmentController.js:3249`, `recruitmentDAL.js:8525`) | `SP_RRS_GetShortlistedCandidate` |
+| RRS Pending grid | `GetRRSPendingForApproval` (`recruitmentController.js:3073`, `recruitmentDAL.js:8165`) | `Sp_GetRrstoApprove` |
+| Document Builder grid | `GetDocumentBuilderData` (`recruitmentController.js:3259`, `recruitmentDAL.js:8478`) | `SP_PendingDocumentBuilderRecruitment` |
 | Document Builder reassign picker | `GetEmployeesByOrganization` (`recruitmentController.js:35`, `recruitmentDAL.js:16`) | `SP_AdminEMP_GetEmpListByOrg` |
-| Document Builder approve / reject | `RecruitmentDocumentBuilderAprrovalReject` (`recruitmentController.js:3266`, `recruitmentDAL.js:8540`) | `SP_CM_ApproveWorkflowRequest` or `SP_CM_RejectWorkflowRequest` (`RequestType` `DocumentBuilderRecruitment`) |
-| Document Builder reassign | `RecruitmentDocumentBuilderReassign` (`recruitmentController.js:3275`, `recruitmentDAL.js:8571`) | `SP_CM_RequestReRoute` |
-| Offer Pending grid | `GetOfferPendingForReview` (`recruitmentController.js:1295`, `recruitmentDAL.js:8206`) | `SP_RRS_GetPendingForReviewForApproval` |
-| On Hold grid | `GetListofCandidatesOnhold` (`recruitmentController.js:3785`, `recruitmentDAL.js:8690`) | `SP_GetOnHoldCandidatesList` |
-| On Hold approve / reject | `updateOnHoldCandidateStatus` (`recruitmentController.js:3803`, `recruitmentDAL.js:8729`) | `SP_RRS_UpdOnHoldCandidateStatus` |
-| On Hold extend expiry | `UpdateOnHoldExpiry` (`recruitmentController.js:3794`, `recruitmentDAL.js:8706`) | `SP_RRS_UpdCandidateMapping` |
-| RFI grid | `GetListofCandidatesRequestForInformation` (`recruitmentController.js:3820`, `recruitmentDAL.js:9542`) | `SP_RRS_GetReqForInformation` (first result set) |
-| RFI comment thread | `GetListofCandidatesRequestForInformationComments` (`recruitmentController.js:3829`, `recruitmentDAL.js:9558`) | `SP_RRS_GetReqForInformation` (second result set) |
-| RFI attachment employer / path / files | `GetEmployerIdFromCandidate` (`recruitmentController.js:1051`, `recruitmentDAL.js:2885`); `GetDocumentPath` (`recruitmentController.js:297`, `recruitmentDAL.js:1013`); `DownloadCandidateDocuments` (`recruitmentController.js:1060`) | `Sp_RRS_GetEmployerFromCandidate`; `SP_CM_GetEmailTemplatesDocumentPath`; file system (no SP) |
-| RFI save / submit | `InsertRecruiterRequestForInformationResponse` (`recruitmentController.js:3837`, `recruitmentDAL.js:9581`) | `SP_RRS_UpdateCommentOfReqForInformation` |
-| Budget grid | `GetBudgetList` (`recruitmentController.js:3676`, `recruitmentDAL.js:9031`); `GetGridConfig` (`BudgetApproval_Grid`) | `USP_RRS_GetBudgetList`; `SP_RRS_GetGridConfig` |
-| Budget overlay | `GetBudgetDetails` (`recruitmentController.js:3549`, `recruitmentDAL.js:9047`); `GetBudgetApprovalComments` (`recruitmentController.js:5167`, `recruitmentDAL.js:10666`); `GetBuWiseEmployeeList` (`recruitmentController.js:5158`, `recruitmentDAL.js:10650`) | `USP_RRS_GetBudgetDetails`; `USP_RRS_GetBudgetApprovalComments`; `USP_RRS_GetEmployeeDetails` |
-| Budget decide | `InsertBudgetApprovalComments` (`recruitmentController.js:5185`, `recruitmentDAL.js:10694`) | `USP_RRS_InsertBudgetApprovalComments` |
-| Initiate Hiring Approval grid | `GetRecruitmentAdminInitiateHiringApproval` (`recruitmentController.js:3757`, `recruitmentDAL.js:9420`); `GetCTCAccessEmployeeData` (`dashboardController.js:2883`, `DashBoardRoutes.js:260`) | `SP_RRS_GetRecAdminInitiateHiringForApproval`; `USP_EmployeeAccessPermission_List` |
-| Save column order (hiring / budget / admin hiring grids) | `SetGridConfig` (`recruitmentController.js:2532`, `recruitmentDAL.js:6657`) | `SP_RRS_InsertGridConfig` |
+| Document Builder approve / reject | `RecruitmentDocumentBuilderAprrovalReject` (`recruitmentController.js:3268`, `recruitmentDAL.js:8540`) | `SP_CM_ApproveWorkflowRequest` or `SP_CM_RejectWorkflowRequest` (`RequestType` `DocumentBuilderRecruitment`) |
+| Document Builder reassign | `RecruitmentDocumentBuilderReassign` (`recruitmentController.js:3277`, `recruitmentDAL.js:8571`) | `SP_CM_RequestReRoute` |
+| Offer Pending grid | `GetOfferPendingForReview` (`recruitmentController.js:1297`, `recruitmentDAL.js:8206`) | `SP_RRS_GetPendingForReviewForApproval` |
+| On Hold grid | `GetListofCandidatesOnhold` (`recruitmentController.js:3787`, `recruitmentDAL.js:8690`) | `SP_GetOnHoldCandidatesList` |
+| On Hold approve / reject | `updateOnHoldCandidateStatus` (`recruitmentController.js:3805`, `recruitmentDAL.js:8729`) | `SP_RRS_UpdOnHoldCandidateStatus` |
+| On Hold extend expiry | `UpdateOnHoldExpiry` (`recruitmentController.js:3796`, `recruitmentDAL.js:8706`) | `SP_RRS_UpdCandidateMapping` |
+| RFI grid | `GetListofCandidatesRequestForInformation` (`recruitmentController.js:3822`, `recruitmentDAL.js:9546`) | `SP_RRS_GetReqForInformation` (first result set; `CandidateId` passed as null) |
+| RFI comment thread | `GetListofCandidatesRequestForInformationComments` (`recruitmentController.js:3831`, `recruitmentDAL.js:9562`) | `SP_RRS_GetReqForInformation` (`recordsets[1]`) |
+| RFI attachment employer / path / files | `GetEmployerIdFromCandidate` (`recruitmentController.js:1053`, `recruitmentDAL.js:2885`); `GetDocumentPath` (`recruitmentController.js:299`, `recruitmentDAL.js:1013`); `DownloadCandidateDocuments` (`recruitmentController.js:1062`) | `Sp_RRS_GetEmployerFromCandidate`; `SP_CM_GetEmailTemplatesDocumentPath`; file system (no SP) |
+| RFI save / submit | `InsertRecruiterRequestForInformationResponse` (`recruitmentController.js:3839`, `recruitmentDAL.js:9585`) | `SP_RRS_UpdateCommentOfReqForInformation` |
+| Budget grid | `GetBudgetList` (`recruitmentController.js:3678`, `recruitmentDAL.js:9034`); `GetGridConfig` (`BudgetApproval_Grid`) | `USP_RRS_GetBudgetList`; `SP_RRS_GetGridConfig` |
+| Budget overlay | `GetBudgetDetails` (`recruitmentController.js:3551`, `recruitmentDAL.js:9050`); `GetBudgetApprovalComments` (`recruitmentController.js:5215`, `recruitmentDAL.js:10722`); `GetBuWiseEmployeeList` (`recruitmentController.js:5206`, `recruitmentDAL.js:10706`) | `USP_RRS_GetBudgetDetails`; `USP_RRS_GetBudgetApprovalComments`; `USP_RRS_GetEmployeeDetails` |
+| Budget decide | `InsertBudgetApprovalComments` (`recruitmentController.js:5233`, `recruitmentDAL.js:10750`) | `USP_RRS_InsertBudgetApprovalComments` |
+| Initiate Hiring Approval grid | `GetRecruitmentAdminInitiateHiringApproval` (`recruitmentController.js:3759`, `recruitmentDAL.js:9424`); `GetCTCAccessEmployeeData` (`dashboardController.js:3016`, `dashBoardDAL.js:4395`) | `SP_RRS_GetRecAdminInitiateHiringForApproval`; `USP_EmployeeAccessPermission_List` |
+| Save column order (hiring / budget / admin hiring grids) | shared `Grid` (`grid.js:2149`) → `SetGridConfig` (`recruitmentController.js:2534`, `recruitmentDAL.js:6657`) | `SP_RRS_InsertGridConfig` |
 
 `GET_CANDIDATE_DASHBOARD_LIST` / `ApproveRejectRrsPendingApproval` / `ApproveRejectBudgetApprovalRequest` / `insertRecruitmentAdminNotifications` remain on the Node DAL and are **not** called from this React inbox. RFI rows are inserted from the hiring-approval request screen (`Sp_RRS_InsertReqForInfoNotifications`). Recruitment-admin hiring rows are inserted from initiate-hiring (`Sp_RRS_InsertRecruitmentNotifications`).
 
 ## API endpoints
 
-The live SPA constants for this page resolve to `/recruitment/...` routes (and `/dashboard/...` for counts, `/dashBoard/...` for CTC access). The older `/v2/recruitment/...` and `/v3/recruitment/...` variants remain in `apiURLConstants.js`, but the duplicate keys later in the file make the plain `/recruitment/...` versions the ones this bundle uses. `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment` and `DashBoardRoutes.js` at `/dashBoard`.
+The live SPA constants for this page resolve to `/recruitment/...` routes (and `/dashboard/...` for counts, `/dashBoard/...` for CTC access). Duplicate keys later in `apiURLConstants.js` overwrite earlier `/v2` and `/v3` copies, so the trailing `/recruitment/...` and `/dashboard/...` values are the ones this bundle uses. An earlier `GET_DASHBOARD_NOTIFICATION_COUNT` includes `RequestFrom=Web`; the winning key at the bottom of the file omits it. `SP_CM_GetNotificationCnt` defaults `@RequestFrom` to `Web`. `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment` and `DashBoardRoutes.js` at `/dashBoard`. `RecruitmentRoutes_V2.js` and `RecruitmentRoutes_V3.js` are not mounted.
 
 This feature has Node recruitment and dashboard routes, plus .NET encrypt GETs. There are no PageMethods on the React shell.
 
 | Verb | Route | Parameters | Purpose | Source |
 |---|---|---|---|---|
-| `GET` | `/dashboard/getDashboardNotificationCount` | query `moduleName` (`DSH`), `employeeId` (sent; live controller uses `req.EID`), `notificationFor` (`ForMe`) | Accordion visibility (`ForMe` per `NotificationName`) | `DashBoardRoutes.js:16`, `dashboardController.js:153` |
-| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent; live controller uses `req.EID`), `gridId` (`NotificationDashboard_Grid`) | Global-access organisation list. Selection is not saved | `RecruitmentRoutes.js:22`, `recruitmentController.js:233` |
-| `GET` | `/recruitment/GetCustomerManualApprovalSettings` | query `employerId` (int, required) | Hiring accordion title and whether approve goes to View Candidate | `RecruitmentRoutes.js:278`, `recruitmentController.js:3184` |
-| `GET` | `/recruitment/getGridConfig` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `gridId` (`InitiateHiring_Grid`, `BudgetApproval_Grid`, or `InitiateHiringApproval_Grid`) | Saved `GridFormat` column order | `RecruitmentRoutes.js:214`, `recruitmentController.js:2523` |
-| `GET` | `/recruitment/getInitiateHiringDetails` | query `ManagerId` (int, required), `EmployerIds` (comma-separated) | Hiring Approvals grid | `RecruitmentRoutes.js:266`, `recruitmentController.js:3062` |
-| `GET` | `/recruitment/getApprovedShortlistCandidate` | query `EmployerID`, `EmployeeID`, `EmployerIds` | Approved Shortlist grid | `RecruitmentRoutes.js:285`, `recruitmentController.js:3247` |
-| `GET` | `/recruitment/getRRSPendingForApproval` | query `employeeid`, `EmployerIds` | RRS Pending grid | `RecruitmentRoutes.js:267`, `recruitmentController.js:3071` |
-| `GET` | `/recruitment/GetDocumentBuilderData` | query `employeeId`, `EmployerIds` | Document Builder grid | `RecruitmentRoutes.js:286`, `recruitmentController.js:3257` |
+| `GET` | `/dashboard/getDashboardNotificationCount` | query `moduleName` (`DSH`), `employeeId` (sent; live controller uses `req.EID`), `notificationFor` (`ForMe`). `RequestFrom` omitted; SP default `Web` | Accordion visibility (`ForMe` per `NotificationName`) | `DashBoardRoutes.js:18`, `dashboardController.js:155` |
+| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent; live controller uses `req.EID`), `gridId` (`NotificationDashboard_Grid`) | Global-access organisation list. Selection is not saved | `RecruitmentRoutes.js:22`, `recruitmentController.js:235` |
+| `GET` | `/recruitment/GetCustomerManualApprovalSettings` | query `employerId` (int, required) | Hiring accordion title and whether approve goes to View Candidate | `RecruitmentRoutes.js:278`, `recruitmentController.js:3186` |
+| `GET` | `/recruitment/getGridConfig` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `gridId` (`InitiateHiring_Grid`, `BudgetApproval_Grid`, or `InitiateHiringApproval_Grid`) | Saved `GridFormat` column order | `RecruitmentRoutes.js:214`, `recruitmentController.js:2525` |
+| `GET` | `/recruitment/getInitiateHiringDetails` | query `ManagerId` (int, required), `EmployerIds` (comma-separated) | Hiring Approvals grid | `RecruitmentRoutes.js:266`, `recruitmentController.js:3064` |
+| `GET` | `/recruitment/getApprovedShortlistCandidate` | query `EmployerID`, `EmployeeID`, `EmployerIds` | Approved Shortlist grid | `RecruitmentRoutes.js:285`, `recruitmentController.js:3249` |
+| `GET` | `/recruitment/getRRSPendingForApproval` | query `employeeid`, `EmployerIds` | RRS Pending grid | `RecruitmentRoutes.js:267`, `recruitmentController.js:3073` |
+| `GET` | `/recruitment/GetDocumentBuilderData` | query `employeeId`, `EmployerIds` | Document Builder grid | `RecruitmentRoutes.js:286`, `recruitmentController.js:3259` |
 | `GET` | `/recruitment/getOrganizationEmployees` | query `organizationId`, `employeeId` | Reassign employee picker | `RecruitmentRoutes.js:9`, `recruitmentController.js:35` |
-| `POST` | `/recruitment/RecruitmentDocumentBuilderAprrovalReject` | body `rrsId` (document ids, comma-separated), `comments`, `employerId`, `employeeId`, `status` (`Approve` / `Reject`) | In-place document-builder decision | `RecruitmentRoutes.js:287`, `recruitmentController.js:3266` |
-| `POST` | `/recruitment/RecruitmentDocumentBuilderReassign` | body `RequestTransId`, `Reason`, `employerId`, `ReRouteEmployeeid`, `RequestType` (`DocumentBuilderRecruitment`) | Reassign pending document-builder workflow | `RecruitmentRoutes.js:288`, `recruitmentController.js:3275` |
-| `GET` | `/recruitment/getOfferPendingForReview` | query `EmployerId`, `EmployeeId`, `EmployerIds` | Offer Pending grid | `RecruitmentRoutes.js:269`, `recruitmentController.js:1295` |
-| `GET` | `/recruitment/GetListofCandidatesOnhold` | query `employeeId`, `employerId`, `EmployerIds` | On Hold grid | `RecruitmentRoutes.js:314`, `recruitmentController.js:3785` |
-| `POST` | `/recruitment/updateOnHoldCandidateStatus` | body `employerId`, `employeeId`, `candidateIds`, `rrsId`, `comments`, `status` (`Approved` / `Rejected`), `candidateMappingIds`, `shortListIds` (comma-separated) | Clear or reject on-hold mappings | `RecruitmentRoutes.js:316`, `recruitmentController.js:3803` |
-| `POST` | `/recruitment/UpdateOnHoldExpiry` | body `EmployerId`, `UpdatedBy`, `CandidateId`, `RRSId`, `UpdatedExpiryDate`, `CandidateMappingId` | Extend on-hold expiry | `RecruitmentRoutes.js:315`, `recruitmentController.js:3794` |
-| `GET` | `/recruitment/GetListofCandidatesRequestForInformation` | query `employeeId`, `employerId`, `EmployerIds` | RFI grid | `RecruitmentRoutes.js:345`, `recruitmentController.js:3820` |
-| `GET` | `/recruitment/GetListofCandidatesRequestForInformationComments` | query `employeeId`, `employerId`, `EmployerIds`, `CandidateId`, `RecruitmentNotificationId` | RFI comment thread | `RecruitmentRoutes.js:346`, `recruitmentController.js:3829` |
-| `GET` | `/recruitment/getEmployerIdFromCandidate` | query `candidatemappingid` | Employer for RFI attachments | `RecruitmentRoutes.js:94`, `recruitmentController.js:1051` |
-| `GET` | `/recruitment/getDocumentPath` | query `documentType` | RFI attachment folder | `RecruitmentRoutes.js:29`, `recruitmentController.js:297` |
-| `GET` | `/recruitment/DownloadCandidateDocuments` | query `downloadFile` | List files in that folder | `RecruitmentRoutes.js:96`, `recruitmentController.js:1060` |
-| `POST` | `/recruitment/insertRecruiterRequestForInformationResponse` | body `Status` (`Save` / `Submit`), `RecruitmentNotificationId`, `Employerid`, `CandidateId`, `UpdateBy`, `RecruiterComments` | Recruiter RFI reply | `RecruitmentRoutes.js:347`, `recruitmentController.js:3837` |
-| `GET` | `/recruitment/GetBudgetList` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `isFromNotification` (`1`) | Budget accordion rows plus attachments (`recordsets[0]` / `[1]`) | `RecruitmentRoutes.js:306`, `recruitmentController.js:3676` |
-| `GET` | `/recruitment/GetBudgetDetails` | query `employerId`, `budgetId`, `isFromNotification` (overlay sends `0`) | Budget overlay header and lines | `RecruitmentRoutes.js:307`, `recruitmentController.js:3549` |
-| `GET` | `/recruitment/getBudgetApprovalComments` | query `budgetId` | Prior approver comments | `RecruitmentRoutes.js:390`, `recruitmentController.js:5167` |
-| `GET` | `/recruitment/getBuWiseEmployeeList` | query `employerId`, `title` (this overlay `null`), `buId` | Replacement-employee picker | `RecruitmentRoutes.js:389`, `recruitmentController.js:5158` |
-| `POST` | `/recruitment/insertBudgetApprovalComments` | body `BudgetId`, `EmployerId`, `ManagerId`, `LevelId`, amount/comment fields, `Status`, `UDTNewHireBudget` | Approve or reject the budget from the overlay | `RecruitmentRoutes.js:392`, `recruitmentController.js:5185` |
-| `GET` | `/recruitment/getRecruitmentAdminInitiateHiringApproval` | query `EmployerId`, `ManagerId`, `candidateID`, `candidateMappingId`, `EmployerIds` | Recruitment-admin hiring grid (`recordsets[0]`) | `RecruitmentRoutes.js:325`, `recruitmentController.js:3757` |
-| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId`, `EmployeeAccessPermissionID` (this page `null`), `employeeId` | Gate **Click Here** on the admin hiring grid | `DashBoardRoutes.js:260`, `dashboardController.js:2883` |
-| `GET` | `api/recruitment/encryption` / `api/recruitment/encryptvalue` | query `value` | Encrypt candidate or shortlist id before leaving this page. .NET Web API via `APIHelper.getNetApi` | `HRMS.WebAPI/Controllers/RecruitmentController.cs` |
-| `POST` | `/recruitment/setGridConfig` | body `EmployerId`, `EmployeeId`, `PageName`, `ConfigType` (`GridFormat`), `Config` | Persist column order on hiring / budget / admin hiring grids | `RecruitmentRoutes.js:215`, `recruitmentController.js:2532` |
-| `GET` | `/Document/Download` | query `documentId` | Budget attachment view / download | budget overlay `DocumentCard.js` |
+| `POST` | `/recruitment/RecruitmentDocumentBuilderAprrovalReject` | body `rrsId` (document ids, comma-separated), `comments`, `employerId`, `employeeId`, `status` (`Approve` / `Reject`) | In-place document-builder decision | `RecruitmentRoutes.js:287`, `recruitmentController.js:3268` |
+| `POST` | `/recruitment/RecruitmentDocumentBuilderReassign` | body `RequestTransId`, `Reason`, `employerId`, `ReRouteEmployeeid`, `RequestType` (`DocumentBuilderRecruitment`) | Reassign pending document-builder workflow | `RecruitmentRoutes.js:288`, `recruitmentController.js:3277` |
+| `GET` | `/recruitment/getOfferPendingForReview` | query `EmployerId`, `EmployeeId`, `EmployerIds` | Offer Pending grid | `RecruitmentRoutes.js:269`, `recruitmentController.js:1297` |
+| `GET` | `/recruitment/GetListofCandidatesOnhold` | query `employeeId`, `employerId`, `EmployerIds` | On Hold grid | `RecruitmentRoutes.js:314`, `recruitmentController.js:3787` |
+| `POST` | `/recruitment/updateOnHoldCandidateStatus` | body `employerId`, `employeeId`, `candidateIds`, `rrsId`, `comments`, `status` (`Approved` / `Rejected`), `candidateMappingIds`, `shortListIds` (comma-separated) | Clear or reject on-hold mappings | `RecruitmentRoutes.js:316`, `recruitmentController.js:3805` |
+| `POST` | `/recruitment/UpdateOnHoldExpiry` | body `EmployerId`, `UpdatedBy`, `CandidateId`, `RRSId`, `UpdatedExpiryDate`, `CandidateMappingId` | Extend on-hold expiry | `RecruitmentRoutes.js:315`, `recruitmentController.js:3796` |
+| `GET` | `/recruitment/GetListofCandidatesRequestForInformation` | query `employeeId`, `employerId`, `EmployerIds` | RFI grid | `RecruitmentRoutes.js:345`, `recruitmentController.js:3822` |
+| `GET` | `/recruitment/GetListofCandidatesRequestForInformationComments` | query `employeeId`, `employerId`, `EmployerIds`, `CandidateId`, `RecruitmentNotificationId` | RFI comment thread | `RecruitmentRoutes.js:346`, `recruitmentController.js:3831` |
+| `GET` | `/recruitment/getEmployerIdFromCandidate` | query `candidatemappingid` | Employer for RFI attachments | `RecruitmentRoutes.js:94`, `recruitmentController.js:1053` |
+| `GET` | `/recruitment/getDocumentPath` | query `documentType` | RFI attachment folder | `RecruitmentRoutes.js:29`, `recruitmentController.js:299` |
+| `GET` | `/recruitment/DownloadCandidateDocuments` | query `downloadFile` | List files in that folder | `RecruitmentRoutes.js:96`, `recruitmentController.js:1062` |
+| `GET` | `/recruitment/exportFile` | query `fileName`, `filePath` | Open one RFI attachment | `RecruitmentRoutes.js:39` |
+| `POST` | `/recruitment/insertRecruiterRequestForInformationResponse` | body `Status` (`Save` / `Submit`), `RecruitmentNotificationId`, `Employerid`, `CandidateId`, `UpdateBy`, `RecruiterComments` | Recruiter RFI reply. `Save` writes comments only. `Submit` sets `IsApproved = 1` and queues email | `RecruitmentRoutes.js:347`, `recruitmentController.js:3839` |
+| `GET` | `/recruitment/GetBudgetList` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `isFromNotification` (`1`) | Budget accordion rows plus attachments (`recordsets[0]` / `[1]`) | `RecruitmentRoutes.js:306`, `recruitmentController.js:3678` |
+| `GET` | `/recruitment/GetBudgetDetails` | query `employerId`, `budgetId`, `isFromNotification` (overlay sends `0`) | Budget overlay header and lines | `RecruitmentRoutes.js:307`, `recruitmentController.js:3551` |
+| `GET` | `/recruitment/getBudgetApprovalComments` | query `budgetId` | Prior approver comments | `RecruitmentRoutes.js:390`, `recruitmentController.js:5215` |
+| `GET` | `/recruitment/getBuWiseEmployeeList` | query `employerId`, `title` (this overlay `null`), `buId` | Replacement-employee picker | `RecruitmentRoutes.js:389`, `recruitmentController.js:5206` |
+| `POST` | `/recruitment/insertBudgetApprovalComments` | body `BudgetId`, `EmployerId`, `ManagerId`, `LevelId`, amount/comment fields, `Status`, `UDTNewHireBudget` | Approve or reject the budget from the overlay | `RecruitmentRoutes.js:392`, `recruitmentController.js:5233` |
+| `GET` | `/recruitment/getRecruitmentAdminInitiateHiringApproval` | query `EmployerId`, `ManagerId`, `candidateID`, `candidateMappingId`, `EmployerIds` | Recruitment-admin hiring grid (`recordsets[0]`) | `RecruitmentRoutes.js:325`, `recruitmentController.js:3759` |
+| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId`, `EmployeeAccessPermissionID` (this page `null`), `employeeId` | Gate **Click Here** on the admin hiring grid | `DashBoardRoutes.js:274`, `dashboardController.js:3016` |
+| `GET` | `api/recruitment/encryption` / `api/recruitment/encryptvalue` | query `value` | Encrypt candidate or shortlist id before leaving this page. .NET Web API via `APIHelper.getNetApi` | `RecruitmentController.cs:535` and `:550` |
+| `POST` | `/recruitment/setGridConfig` | body `EmployerId`, `EmployeeId`, `PageName`, `ConfigType` (`GridFormat`), `Config` | Persist column order on hiring / budget / admin hiring grids | `RecruitmentRoutes.js:215`, `recruitmentController.js:2534` |
+| `GET` | `/Document/Download` | query `documentId` | Budget attachment view / download. Node mount is `/document/download` | budget overlay `BudgetApprovalRequest.js`; `documentRoutes.js:11` |
 
 ## Stored procedures & tables involved
 
-> Live objects are in core **`HRMS`**. Several hiring / RRS / offer / document-builder counts in `SP_CM_GetNotificationCnt` are now served from `TNotificationCnt_Flat` (inline `SELECT` blocks commented as Workstream A / D2). On-hold, request-for-information, and recruitment-admin initiate-hiring counts are still computed inline. Table meanings reuse `llm-wiki/reference/tables/hrms.md` where a row exists. Budget list/detail/comment procedures are called from the live DAL but have **no** matching `.sql` files in this `HRMS-DATABASE` checkout.
+> Live objects are in core **`HRMS`**. The inventoried procedure is `STOREPROCEDURE/SP_CM_GetNotificationCnt.sql`. Hiring, offer, approved-shortlist, pending RRS, budget, pending-shortlist, and RRS-allocated counts are names inserted into `@AllowedNotifications` and read from `TNotificationCnt_Flat` (built by `USP_Build_NotificationCnt_Flat`). The matching inline `SELECT` blocks are commented. On-hold, request-for-information, and recruitment-admin initiate-hiring counts are still computed inline. `RPI_DocumentBuilderRecruitment` is absent from the live procedure and from `TNotificationFlatConfig` (that config has `RPI_DocumentBuilderESS` only). Older copies such as `SP_CM_GetNotificationCnt_version4232025.sql` still count the recruitment document-builder name. Table meanings reuse `llm-wiki/reference/tables/hrms.md` where a row exists. Budget list/detail/comment procedures are called from the live DAL but have **no** matching `.sql` files in this `HRMS-DATABASE` checkout.
 
 | Object | File path | Purpose | llm-wiki |
 |---|---|---|---|
 | `TRecruitmentNotifications` | `HRMS-DATABASE/HRMS/TABLES/TRecruitmentNotifications.sql` plus `DDL/87297` (`CandidateMappingID`) and `DDL/93476` (`ApproverComments`, `ApprovalLevel`, `RecruiterComments`) | RFI and recruitment-admin hiring inbox rows. PK only; no FK declared | `llm-wiki/reference/tables/hrms.md` |
 | `TRequestWorkflows` | catalogued in wiki | Pending hiring (`InitiateHiring` / `RevisedInitiateHiring`), RRS (`RecruitmentManagement`), offer (`OfferPendingForReview`), document builder (`DocumentBuilderRecruitment`), budget (`BudgetApproval`) | `llm-wiki/reference/tables/hrms.md` |
 | `THomePageNotifications` | catalogued in wiki | `NotificationName` / `RPI_*` master used by the count procedure | `llm-wiki/reference/tables/hrms.md` |
-| `TNotificationCnt_Flat` | `HRMS-DATABASE/HRMS/TABLES/TNotificationCnt_Flat.sql` | Precomputed For Me counts for several recruitment `RPI_*` names | — |
+| `TNotificationCnt_Flat` | `HRMS-DATABASE/HRMS/TABLES/TNotificationCnt_Flat.sql` | Precomputed For Me counts for recruitment names listed in `@AllowedNotifications` | — |
+| `TNotificationFlatConfig` | `HRMS-DATABASE/HRMS/TABLES/TNotificationFlatConfig.sql` | Join recipe for flat counts, including `RPI_BudgetApprovals` and `RPI_PendingRRS` | — |
 | `TRRSCandidateMapping` | `HRMS-DATABASE/HRMS/TABLES/TRRSCandidateMapping.sql` | Hiring / offer / on-hold / approved-shortlist grain. `OnHoldBy`, `OnHoldExpiryDate`, `Statusid`. No FK declared | `llm-wiki/reference/tables/hrms.md` |
 | `TRRSCandidate` | `HRMS-DATABASE/HRMS/TABLES/TRRSCandidate.sql` | Hiring / admin-hiring candidate master | `llm-wiki/reference/tables/hrms.md` |
 | `TRRSShortListCandidate` | `HRMS-DATABASE/HRMS/TABLES/TRRSShortListCandidate.sql` | Approved-shortlist and RFI name/source | `llm-wiki/reference/tables/hrms.md` |
@@ -286,11 +292,12 @@ This feature has Node recruitment and dashboard routes, plus .NET encrypt GETs. 
 | `tref_candidate_status` | catalogued in wiki | On-hold status (`OnHold`, `RevHiringOnHold`) and hiring pending statuses | `llm-wiki/reference/tables/hrms.md` |
 | `TRecruiter` | catalogued in wiki | Assigned recruiter; approved-shortlist filter is `TRecruiter.EmployeeId = @EmployeeId` | `llm-wiki/reference/tables/hrms.md` |
 | `TRRS_GRID_CONFIG` | catalogued in wiki | Column order. Organisation picker for this page reads `NotificationDashboard_Grid` and does not write it | `llm-wiki/reference/tables/hrms.md` |
-| `TCustomerSettings` | used by count + offer list | `IsManualApproval`, `IsUseBudgetApproval` | — |
-| `TRRSBudget` / `TRRSBudgetStatus` | used by commented count SQL and workflow approve/reject | Budget header and status. No `CREATE TABLE` in this checkout | — |
+| `TCustomerSettings` | used by count + offer list | `IsManualApproval`, `IsUseBudgetApproval` | `llm-wiki/reference/tables/hrms.md` |
+| `TRRSBudget` / `TRRSBudgetStatus` | used by commented count SQL, flat config, and workflow approve/reject | Budget header and status. No `CREATE TABLE` in this checkout | — |
 | `TRRSInquiryRecipients` | used by `SP_CM_GetNotificationCnt` RFI count | Count source for `RPI_RequestforInformation` (`Status = Awaiting`). No `CREATE TABLE` in this checkout | — |
 | `TDocumentPaths` | used by `SP_CM_GetEmailTemplatesDocumentPath` | RFI attachment folder | `llm-wiki/reference/tables/hrms.md` |
-| `SP_CM_GetNotificationCnt` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_CM_GetNotificationCnt.sql` | For Me counts. Module `DSH` | — |
+| `SP_CM_GetNotificationCnt` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_CM_GetNotificationCnt.sql` | For Me counts. Module `DSH`. `@RequestFrom` defaults to `Web` | — |
+| `USP_Build_NotificationCnt_Flat` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_Build_NotificationCnt_Flat.sql` | Builds flat rows for hiring, offer, approved shortlist, pending shortlist, and RRS allocated | — |
 | `SP_RRS_GetInitiateHiringForApproval` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetInitiateHiringForApproval.sql` | Hiring Approvals grid | — |
 | `SP_RRS_GetShortlistedCandidate` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetShortlistedCandidate.sql` | Approved Shortlist grid (`STATUS = ShortListed` and `candidateid` is 0) | — |
 | `Sp_GetRrstoApprove` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetRrstoApprove.sql` | RRS Pending grid | — |
@@ -315,11 +322,11 @@ This feature has Node recruitment and dashboard routes, plus .NET encrypt GETs. 
 | `USP_EmployeeAccessPermission_List` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | CTC-access unit ids | — |
 | `SP_AdminEMP_GetEmpListByOrg` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | Reassign picker | — |
 | `SP_CM_GetEmailTemplatesDocumentPath` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | RFI attachment path | — |
-| `SP_ApproveRejectBudgetApproval` | executed from unused `ApproveRejectBudgetApprovalRequest` | Alternate budget decide path, not called from this overlay | — |
+| `SP_ApproveRejectBudgetApproval` | executed from unused `ApproveRejectBudgetApprovalRequest` (`recruitmentDAL.js:9190`) | Alternate budget decide path, not called from this overlay | — |
 
 ## Table relationships
 
-The project does not have a recruitment-notifications ER diagram to reuse, so this diagram is derived from `llm-wiki/reference/tables/hrms.md` plus the procedure-level table usage above. Where the catalog or DDL does not declare a foreign key, the relationship is labelled as such instead of being invented.
+The project does not have a recruitment-notifications ER diagram to reuse. `llm-wiki/domain` has no page for this inbox. This diagram is derived from `llm-wiki/reference/tables/hrms.md` plus the procedure-level table usage above. Where the catalog or DDL does not declare a foreign key, the relationship is labelled as such.
 
 ```mermaid
 erDiagram
@@ -341,13 +348,14 @@ erDiagram
 
 ## Known gaps
 
-- There is **no** recruitment-notifications canonical domain page in `llm-wiki/domain/`. SourceCode `docs/SystemModels/SystemModel-2/domain/contexts/recruitment.md` excludes the React recruitment apps. Behaviour above is from SourceCode + procedure scripts.
-- `RNotifications.aspx` is an uncompiled sibling of the live `Notifications.aspx` shell.
+- There is **no** recruitment-notifications canonical domain page in `llm-wiki/domain/`. `docs/SystemModels/SystemModel-2` is not in this SourceCode checkout. Behaviour above is from SourceCode + procedure scripts. The DB-repo `llm-wiki/` folder is absent; table and approval citations were read from the Backstage mirror `apps/backstage/content/llm-wiki`.
+- `RNotifications.aspx` and `RNotifications.aspx.cs` are uncompiled siblings. The code-behind declares the same partial class `Notifications` as the live page. It is not in `HRMS.Web.csproj`.
 - `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment`. `RecruitmentRoutes_V2.js` / `RecruitmentRoutes_V3.js` exist on disk and are not mounted. Duplicate keys in `apiURLConstants.js` leave the trailing `/recruitment/...` constants as the live SPA values.
-- Count URL is `/dashboard/getDashboardNotificationCount` (lowercase `d`). The Node mount is `/dashBoard`. IIS is usually case-insensitive; a case-sensitive host would miss the count call and render **No pending notifications.**
-- Accordion render uses unguarded `.find(item => item.NotificationName == '...').ForMe`. A missing name in the count payload throws before the fallback empty state.
-- `getDashboardNotification` also keeps `RPI_PendingShortlistCandidate` and `RPI_RRSAllocated` in the filtered count list. Neither has an accordion on this page, so a non-zero count hides the empty state and shows no section.
-- Deep-link auto-expand is inconsistent. Hiring / RRS / offer / document-builder / approved-shortlist compare `NotificationId` to integers `13` / `12` / `42` / `33` / `46`. On-hold / RFI / budget / admin hiring compare to `RPI_*` strings. A home-page link that passes `RPI_PendingInitiateHiring` does not expand Hiring Approvals.
+- Count URL is `/dashboard/getDashboardNotificationCount` (lowercase `d`). The Node mount is `/dashBoard`. IIS is usually case-insensitive; a case-sensitive host would miss the count call and render **No pending notifications.** Budget download uses `/Document/Download` while the Node mount is `/document/download`.
+- Accordion render uses unguarded `.find(item => item.NotificationName == '...').ForMe` for hiring, approved shortlist, RRS, document builder, and offer. A missing name in the count payload throws before the fallback empty state. On-hold, RFI, and budget use optional chaining.
+- Live `SP_CM_GetNotificationCnt` does not insert `RPI_DocumentBuilderRecruitment` into `@AllowedNotifications` and does not count it inline. `TNotificationFlatConfig` has `RPI_DocumentBuilderESS` only. The SPA still filters and renders on `RPI_DocumentBuilderRecruitment`. If `THomePageNotifications` has no such row, the unguarded find throws. If the row exists and is excluded from `@AllowedNotifications`, the second result set returns `ForMe` 0 via `ELSE 0`, and the accordion never mounts. No seed script in this checkout inserts that notification name.
+- `getDashboardNotification` also keeps `RPI_PendingShortlistCandidate` and `RPI_RRSAllocated` in the filtered count list. Neither has an accordion on this page, so a non-zero count hides the empty state and shows no section. The count procedure also computes `RPI_ReplacementHire`, `RPI_InterviewFeedbackApproval`, and `RPI_PendingInterviews`; the SPA filter drops them.
+- Deep-link auto-expand is inconsistent. Hiring / RRS / offer / document-builder / approved-shortlist compare `NotificationId` to integers `13` / `12` / `42` / `33` / `46`. On-hold / RFI / budget / admin hiring compare to `RPI_*` strings. A home-page link that passes `RPI_PendingInitiateHiring` does not expand Hiring Approvals. A document-builder deep link (`33`) cannot expand a component the parent never mounted.
 - `SP_CM_GetNotificationCnt` counts `RPI_RequestforInformation` from `TRRSInquiryRecipients` (`InquiryID`, `Status = Awaiting`). The RFI accordion lists `TRecruitmentNotifications` (`RequestType = RequestforInformation`, `IsApproved = 0`). The badge and the grid can disagree.
 - `USP_RRS_GetBudgetList`, `USP_RRS_GetBudgetDetails`, `USP_RRS_GetBudgetApprovalComments`, and `USP_RRS_InsertBudgetApprovalComments` are executed by the live DAL and have no `.sql` files in this `HRMS-DATABASE` checkout. `TRRSBudget` / `TRRSInquiryRecipients` have no `CREATE TABLE` scripts here either.
 - Budget overlay posts `insertBudgetApprovalComments`, not `ApproveRejectBudgetApprovalRequest` (`SP_ApproveRejectBudgetApproval`). The latter route is registered twice in `RecruitmentRoutes.js` (`:310` and `:338`) and is unused by this page.
@@ -361,12 +369,12 @@ erDiagram
 
 ## Reference
 
-Confidence is medium because there is no recruitment-notifications domain wiki page, several budget procedures are missing from the DB checkout, and the live count procedure mixes flat-table and inline sources.
+Confidence is medium because there is no recruitment-notifications domain wiki page, the live count procedure no longer produces `RPI_DocumentBuilderRecruitment`, several budget procedures are missing from the DB checkout, and the RFI badge and grid read different tables.
 
 ### SourceCode
 
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Notifications.aspx` (+ `.cs`)
-- `HRMS.Web/HRMS.Web/HRM/Recruitment_React/RNotifications.aspx` (uncompiled sibling)
+- `HRMS.Web/HRMS.Web/HRM/Recruitment_React/RNotifications.aspx` (+ `.cs`, uncompiled sibling)
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/Notifications/Notifications.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/Notifications/RRS_PendingApproval.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/Notifications/PendingDocumentBuilderGridComponent.js`
@@ -377,6 +385,7 @@ Confidence is medium because there is no recruitment-notifications domain wiki p
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/Notifications/InitiateHiringApproval.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/Notifications/OrganizationDropDown.js.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/BudgetSetup/BudgetApprovalRequest.js`
+- `HRMS.Web/HRMS.Web/HRM/Recruitment_React/SharedComponent/UI/Grid/grid.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/routes.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Common/apiURLConstants.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Common/AppConstants.js`
@@ -384,28 +393,33 @@ Confidence is medium because there is no recruitment-notifications domain wiki p
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/routeIndex.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/RecruitmentRoutes.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/DashBoardRoutes.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/documentRoutes.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/recruitmentController.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/dashboardController.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/recruitmentDAL.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/dashBoardDAL.js`
-- `docs/SystemModels/SystemModel-2/domain/contexts/recruitment.md`
+- `HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs`
 
 ### TDG HRMS DB
 
-- `llm-wiki/reference/tables/hrms.md`
+- `llm-wiki/reference/tables/hrms.md` (read from `apps/backstage/content/llm-wiki`; `d:\TDG HRMS DB\llm-wiki` is not in this workspace)
 - `llm-wiki/domain/approval-workflow.md`
 - `llm-wiki/architecture/module-catalog.md`
+- `HRMS-DATABASE/HRMS/DML/Tmenudetails DML.sql` (Recruitment → Notifications, value `616`)
 - `HRMS-DATABASE/HRMS/TABLES/TRecruitmentNotifications.sql`
 - `HRMS-DATABASE/HRMS/DDL/87297 Alter Statement for CandidateMappingID.sql`
 - `HRMS-DATABASE/HRMS/DDL/93476_Alter Statement for TRecruitmentNotifications.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TNotificationCnt_Flat.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TNotificationFlatConfig.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_CM_GetNotificationCnt.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_Build_NotificationCnt_Flat.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetInitiateHiringForApproval.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetShortlistedCandidate.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetRrstoApprove.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_PendingDocumentBuilderRecruitment.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetPendingForReviewForApproval.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetOnHoldCandidatesList.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_UpdOnHoldCandidateStatus.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetReqForInformation.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_UpdateCommentOfReqForInformation.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetRecAdminInitiateHiringForApproval.sql`

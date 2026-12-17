@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-11-09
+last-analyzed: 2026-12-16
 menu: Admin Configuration
 submenu: GeoTracking
 ---
@@ -9,45 +9,56 @@ submenu: GeoTracking
 
 ## Overview
 
-An HR administrator configures per-employee mobile GPS tracking and reviews trip and distance reports. They open **Admin Configuration → GeoTracking** at `~/HRM/Dashboard_React/GeoTracking.aspx` (folder on disk is `DashBoard_React`; React routes and the aspx script tag use `Dashboard_React`). The WebForms host only seeds hidden session fields, logs activity type `GeoTracking` (349), and loads the webpack `dashboard_react.*.min.js` bundle. React route `GEO_TRACKING` mounts `GeoTrack` with four tabs: **Geo Tracking Config**, **Geo Tracking Reports**, **Tracking Maps**, and **Distance Traveled Report**.
+An HR administrator turns mobile GPS tracking on for selected employees and later reviews where those employees went. They pick an organisation, choose people, and save a tracking mode: **Auto** (on the shift window, or a custom start and end), **Manual**, or **As Per Attendance** when that customer setting is on. The save upserts one `TGeoTrackingConfig` row per employee and writes an audit row to `TGeoTrackingConfig_History` (`Added` or `Updated`, with a JSON snapshot of the new mode). The employee never opens this screen. The mobile app later posts GPS points into `TMobileTracking`; the same administrator (or a manager, when the list is role-scoped) opens maps, a last-known-location overview, and a location report against those points.
 
-On Config they pick an organisation, load active employees and existing rows from `TGeoTrackingConfig`, then save Auto / Manual / As Per Attendance settings (interval, shift or custom window, enable flag). Save upserts through `SP_InsertTrackingConfiguration` and writes `TGeoTrackingConfig_History` via `SP_Geo_InsertTrackingConfigHistory`. Delete removes selected config ids through `SP_Geo_TrackingConfig_Delete`. Reports and maps read `TMobileTracking` points; distance report aggregates trip distance by report type.
+Two left-nav hosts still exist for this work.
 
-**Who's involved:**
+- **Menu 618, GeoTracking / GeoTracking Config**, under Admin Configuration, opens `~/HRM/Dashboard_React/GeoTracking.aspx`. The compiled WebForms page seeds session fields, logs activity type `GeoTracking` (349), and loads the `dashboard_react` bundle. React route `GEO_TRACKING` mounts `GeoTrack` with four tabs: Geo Tracking Config, Geo Tracking Reports, Tracking Maps, and Distance Traveled Report. Config delete is wired on this grid.
+- **Menu 1299, Geo Tracking**, under Mobile Management (parent menu 1296, itself under Admin Configuration), opens `~/HRM/MobileManagement/MobileManagement.aspx?menuId=1299`. `MobileManagementShell` mounts `GeoTrackingHome`. Access Right Management shows up to four tabs: Configuration (533), Tracking Maps (544), Employees Location Overview (552), and Reports (616). Configuration uses `GeoTrackingConfigV2` (save, grid, and per-row history). This screen does not call the delete API.
 
-- **HR / Administrator** — maintains tracking config and opens employer-scoped reports.
-- **Manager** — role-scoped employee lists via `USP_GeoTracking_EmployeeList` and location-BU helpers.
-- **Employee** — does not open this admin screen; the mobile app posts GPS elsewhere (`TrackLocation` / `TrackLocationBulk` on the same `/api/geoTracking` router).
-
-SystemModel-2 attendance notes name `TGeoTrackingConfig` and `TMobileTracking` in `llm-wiki/domain/attendance-lifecycle.md`. Table blurbs are in `llm-wiki/reference/tables/hrms.md`.
+`llm-wiki/domain/attendance-lifecycle.md` treats `TGeoTrackingConfig` and `TMobileTracking` as a background-ping subsystem, separate from punch coordinates on `TAttendanceTransaction`. Table blurbs are in `llm-wiki/reference/tables/hrms.md`. This checkout of TDG HRMS DB has no `llm-wiki` folder; those pages were read from the Backstage mirror.
 
 ## Workflow
 
 ```mermaid
 flowchart TD
-  Nav["Admin Configuration → GeoTracking"] --> Aspx["GeoTracking.aspx<br/>DashBoard_React host"]
-  Aspx --> Bundle["dashboard_react bundle"]
-  Bundle --> Tabs["GeoTrack tabs"]
-  Tabs --> Config["Geo Tracking Config"]
-  Tabs --> Reports["Geo Tracking Reports"]
-  Tabs --> Maps["Tracking Maps"]
-  Tabs --> Dist["Distance Traveled Report"]
-  Config --> ListCfg["GET GetAllTrackingConfigurations"]
-  ListCfg --> SpList["Sp_GetAllTrackingConfigurations"]
-  SpList --> CfgTbl[("TGeoTrackingConfig")]
-  Config --> Save["POST InsertTrackingConfiguration"]
+  Nav["Admin Configuration"] --> Host618["Menu 618 GeoTracking.aspx"]
+  Nav --> MM["Menu 1299 Mobile Management"]
+  Host618 --> Old["GeoTrack tabs"]
+  MM --> Shell["MobileManagementShell"]
+  Shell --> Home["GeoTrackingHome"]
+  Home --> Cfg["Configuration"]
+  Home --> Maps["Tracking Maps"]
+  Home --> Live["Location Overview"]
+  Home --> Rpt["Reports"]
+  Old --> CfgOld["Geo Tracking Config"]
+  Cfg --> Lookup["GET employee-list"]
+  Lookup --> SpEmp["SP_Geo_GetEmployeeList"]
+  Cfg --> Save["POST InsertTrackingConfiguration"]
+  CfgOld --> Save
   Save --> SpIns["SP_InsertTrackingConfiguration"]
-  SpIns --> Hist["SP_Geo_InsertTrackingConfigHistory"]
-  Hist --> HistTbl[("TGeoTrackingConfig_History")]
-  Config --> Del["POST DeleteTrackingConfiguration"]
+  SpIns --> CfgTbl[("TGeoTrackingConfig")]
+  SpIns --> HistSp["SP_Geo_InsertTrackingConfigHistory"]
+  HistSp --> HistTbl[("TGeoTrackingConfig_History")]
+  Cfg --> HistGet["GET geo-tracking-config-history"]
+  HistGet --> SpHist["SP_GetAllGeoTrackingConfigHistory"]
+  SpHist --> HistTbl
+  CfgOld --> Del["POST DeleteTrackingConfiguration"]
   Del --> SpDel["SP_Geo_TrackingConfig_Delete"]
-  Reports --> Rpt["GET GetEmpTrackLocationRports"]
-  Rpt --> SpRpt["Sp_Geo_GetEmpTrackLocationRports"]
-  SpRpt --> Track[("TMobileTracking")]
-  Maps --> Trips["GET GetEmpTrackingIds / GetEmpTrackingByTripID"]
-  Trips --> Track
-  Dist --> DistApi["GET geoTrackingDistanceReport"]
-  DistApi --> SpDist["USP_GeoTrackingDistanceReport"]
+  SpDel --> CfgTbl
+  SpDel --> HistTbl
+  Maps --> TripData["GET tracking-trips/trip-data"]
+  TripData --> SpGet["SP_Geo_TrackingTrip_Get"]
+  SpGet --> TripTbl[("TMobileTrackingTrip")]
+  TripData --> SpRaw["Sp_Geo_GetEmpTrackingByTripID"]
+  SpRaw --> Track[("TMobileTracking")]
+  Live --> Last["GET last known location"]
+  Last --> Track
+  Rpt --> Loc["GET GetEmpTrackLocationRports"]
+  Loc --> SpRpt["Sp_Geo_GetEmpTrackLocationRports"]
+  SpRpt --> Track
+  Old --> Dist["GET geoTrackingDistanceReport"]
+  Dist --> SpDist["USP_GeoTrackingDistanceReport"]
   SpDist --> Track
 ```
 
@@ -59,125 +70,151 @@ flowchart TD
 sequenceDiagram
   autonumber
   actor Admin as HR administrator
-  participant UI as GeoTrackingConfig
+  participant UI as GeoTrackingConfigV2
   participant App as App / API
-  participant SP as SP_InsertTrackingConfiguration
-  participant Hist as SP_Geo_InsertTrackingConfigHistory
+  participant SP as Stored procedure
   participant DB as Database
 
-  Note over Admin,DB: Start - administrator saves tracking config for selected employees
-  Admin->>UI: Submit organisation, employees, Auto or Attendance mode
+  Note over Admin,DB: Start - administrator saves tracking settings for selected employees
+  Admin->>UI: Choose organisation, employees, and Auto, Manual, or As Per Attendance
   UI->>App: POST /api/geoTracking/InsertTrackingConfiguration
   loop each selected employee
-    App->>SP: execute upsert
-    SP->>DB: update or insert TGeoTrackingConfig
-    SP->>Hist: Added or Updated
-    Hist->>DB: insert TGeoTrackingConfig_History
+    App->>SP: SP_InsertTrackingConfiguration
+    alt employee already has a config row
+      SP->>DB: update TGeoTrackingConfig
+      SP->>DB: insert TGeoTrackingConfig_History as Updated
+    else first configuration for that employee
+      SP->>DB: insert TGeoTrackingConfig
+      SP->>DB: insert TGeoTrackingConfig_History as Added
+    end
   end
   Note over Admin,DB: End - toast Record Saved or Updated Successfully
 ```
 
-### HR administrator — delete one configuration row
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor Admin as HR administrator
-  participant UI as GeoTrackingConfigTable
-  participant App as App / API
-  participant SP as SP_Geo_TrackingConfig_Delete
-  participant DB as Database
-
-  Note over Admin,DB: Start - administrator confirms delete on one grid row
-  Admin->>UI: Confirm delete
-  UI->>App: POST /api/geoTracking/DeleteTrackingConfiguration
-  App->>SP: GeoTrackingConfigIds and EmployerId
-  SP->>DB: copy row to TGeoTrackingConfig_History then delete TGeoTrackingConfig
-  Note over Admin,DB: End - Success message and row removed from grid
-```
+The older `GeoTrackingConfig` tab on menu 618 posts the same body to the same route. `ActionByEmployeeId` is the logged-in `req.EID`, written onto the history row.
 
 ## Entry points
 
+Menu 618 is the Admin Configuration item named GeoTracking. Menu 1299 is a later Geo Tracking child of Mobile Management, still under Admin Configuration. Both are compiled. `HRM/GeoTracking/GeoTracking.aspx` is absent from `HRMS.Web.csproj`.
+
 | UI page | Purpose |
 |---|---|
-| `HRM/DashBoard_React/GeoTracking.aspx` | Host. Title GeoTracking Config. Left-nav URL `~/HRM/Dashboard_React/GeoTracking.aspx` |
-| `HRM/DashBoard_React/Areas/GeoTRacking/Containers/GeoTrack.js` | Four-tab React container on route `GEO_TRACKING` |
-| `HRM/DashBoard_React/Areas/routes.js` | Lazy-loads `GeoTrack` for `RouteConstants.GEO_TRACKING` |
-
-There is a legacy `HRM/GeoTracking/GeoTracking.aspx` and a newer Mobile Management GeoTracking area. This guide covers the Admin Configuration left-nav host under `DashBoard_React` only.
+| `HRM/MobileManagement/MobileManagement.aspx?menuId=1299` | Current host. `MobileManagement.aspx.cs` seeds session fields. `MobileManagementShell.js` renders `GeoTrackingHome` when `menuId` is 1299. |
+| `HRM/MobileManagement/Areas/GeoTracking/Containers/GeoTrackingHome.js` | Tabs 533, 544, 552, 616, filtered by Access Right Management. |
+| `HRM/DashBoard_React/GeoTracking.aspx` | Menu 618 host. Title GeoTracking Config. Logs activity 349 and loads `dashboard_react.*.min.js`. |
+| `HRM/DashBoard_React/Areas/GeoTRacking/Containers/GeoTrack.js` | Four-tab container on route `GEO_TRACKING` (`routeConstants.js` path `/HRM/Dashboard_React/GeoTracking.aspx`). |
+| `HRM/DashBoard_React/Areas/LeaveAttendance/AttendanceRoutes.js` | Reuses `GeoTrackingMapSearch` (`page=trackingMaps`) and `GeoTrackingDistanceReports` (`page=DistanceTraveledReport`) inside Leave & Attendance. |
 
 ## Code → database call chain
 
+Mounted API is `app.js` → `router.use("/api", routeIndex)` → `routeIndex.js` `router.use('/geoTracking', GeoTrackingRoutes)` and `router.use('/mobileManagement', MobileManagementRoutes)`. `GeoTrackingController.js` uses `GeoTrackingDAL.js`. `GeoTrackingRoutes_V2.js` and `GeoTrackingRoutes_V3.js` are not mounted.
+
 | Entry | Method | Stored procedure |
 |---|---|---|
-| Page open activity | `Page_Load` (`GeoTracking.aspx.cs:29`) → `CommonUtil.LogActivity` | `Sp_InsertActivityLog` |
-| Org dropdown | `populateOrganization` (`GeoTrackingConfig.js:185`) → `preOnBoardingDAL.GetEmployerList` (`preOnBoardingDAL.js:722`) | `SP_GetEmployerList` |
-| Attendance-based flag | `fetchAttendanceBasedTrackingFlag` (`GeoTrackingConfig.js:111`) → `GetEmployerWebConfigBasedOnEmployerId` → `GetEmployerDetails` (`dashBoardDAL.js:5096`) then `GetEmployerWebConfig` (`dashBoardDAL.js:1081`) | `SP_GetSelectedEmployerDetails`, `SP_GetCustomerSettings` |
-| Active employees for config | `getEmployeeList` (`GeoTrackingConfig.js:214`) → `GetAllActiveEmployee` (`GeoTrackingDAL.js:519`) | `SP_BGV_GetAllActiveEmployee` |
-| Config grid load | `GetTrackingConfig` (`GeoTrackingConfig.js:228`) → `GetAllTrackingConfigurations` (`GeoTrackingDAL.js:532`) | `Sp_GetAllTrackingConfigurations` |
-| Config save | `insertTrackingConfig` (`GeoTrackingConfig.js:343`) → `InsertTrackingConfiguration` (`GeoTrackingDAL.js:559`) | `SP_InsertTrackingConfiguration` (nests `SP_Geo_InsertTrackingConfigHistory`) |
-| Config delete | `confirmDelete` (`GeoTrackingConfigTable.js:194`) → `DeleteTrackingConfiguration` (`GeoTrackingDAL.js:573`) | `SP_Geo_TrackingConfig_Delete` |
-| Config / reports grid column prefs | `GET_GRID_CONFIG` / `SET_GRID_CONFIG` (`GeoTrackingConfigTable.js:87`, `:111`; `TrackingLoction.js:86`, `:107`) → `leaveDAL` | `SP_GetGridConfig`, `SP_InsertGridConfig` |
-| BU filter | `GET_BUSINESS_UNITS_BY_EMPLOYEEID` (`TrackingLocationSearch.js:142`, `GeoTrackingDistanceReports.js:104`) → `recruitmentDAL.GetBusinessUnitsByEmployeeId` (`recruitmentDAL.js:148`) | `SP_AdminWM_GetBusinessUnitByOrg_EmployeeId` |
-| Employees by org/BU | `GET_Employee_LIST_BYORGBU` (`TrackingLocationSearch.js:127`, `GeoTrackingMapSearch.js:108`, `GeoTrackingDistanceReports.js:125`) → `GetEmployeeListByOrgAndBU` (`GeoTrackingDAL.js:506`) | `SP_GetEmployeeListByOrgAndBU` |
-| Location reports | `GET_TRACK_LOCATION_REPORTS` (`TrackingLocationSearch.js:152`) → `GetEmpTrackLocationRports` (`GeoTrackingDAL.js:491`) | `Sp_Geo_GetEmpTrackLocationRports` |
-| Trip id dropdown | `GET_EMP_TRACKING_IDS` (`GeoTrackingMapSearch.js:252`) → `GetEmpTrackingIds` (`GeoTrackingDAL.js:588`) | `Sp_Geo_GetEmpTrackingIDs` |
-| Map points by trip | `GET_TRACK_LOCATION_BYTRIPID` (`GeoTrackingMapSearch.js:130`) → `GetEmpTrackingByTripID` (`GeoTrackingDAL.js:604`) | `Sp_Geo_GetEmpTrackingByTripID` (see Known gaps) |
-| Distance report | `GET_DISTANCE_TRACKING_REPORTS` (`GeoTrackingDistanceReports.js:183`) → `GeoTrackingDistanceReport` (`GeoTrackingDAL.js:651`) | `USP_GeoTrackingDistanceReport` |
-
-Routes mount at `/api/geoTracking` from `routeIndex.js:69` → `GeoTrackingRoutes.js`.
+| Menu 618 page open | `Page_Load` (`GeoTracking.aspx.cs:29`) → `CommonUtil.LogActivity` | `Sp_InsertActivityLog` |
+| V2 employee picker | `getEmployeeLookup` (`geoTrackingConfigService.js:36`) → `getGeoEmployeeList` (`mobileManagementController.js:216`) → `mobileManagementDAL.js:88` | `SP_Geo_GetEmployeeList` |
+| Menu 618 employee picker | `getEmployeeList` (`GeoTrackingConfig.js:213`) → `GetAllActiveEmployee` (`GeoTrackingDAL.js:513`) | `SP_BGV_GetAllActiveEmployee` |
+| Config grid | `getTrackingConfig` (`geoTrackingConfigService.js:40`) → `GetAllTrackingConfigurations` (`GeoTrackingController.js:214`, `GeoTrackingDAL.js:526`) | `Sp_GetAllTrackingConfigurations` (calls `USP_GeoTracking_EmployeeList`) |
+| Config save | `insertTrackingConfig` (`GeoTrackingConfigV2.js:410`) → `InsertTrackingConfiguration` (`GeoTrackingController.js:223`, `GeoTrackingDAL.js:539`) | `SP_InsertTrackingConfiguration` then `SP_Geo_InsertTrackingConfigHistory` |
+| Config history | `getTrackingConfigHistory` (`geoTrackingConfigService.js:52`) → `getGeoTrackingConfigHistory` (`mobileManagementController.js:155`, `mobileManagementDAL.js:26`) | `SP_GetAllGeoTrackingConfigHistory` |
+| Config delete (menu 618 grid only) | `confirmDelete` (`GeoTrackingConfigTable.js:177`) → `DeleteTrackingConfiguration` (`GeoTrackingController.js:233`, `GeoTrackingDAL.js:567`) | `SP_Geo_TrackingConfig_Delete` |
+| Business-unit filter | `GET_BUSINESS_UNITS_BY_EMPLOYEE_ACCESS` (`TrackingLocationSearch.js`, `GeoTrackingReportsSearch.js`, `LiveLocationOverview.js`) → `mobileManagementDAL.js:99` | `Sp_Geo_GetBusinessUnitsByEmployeeAccess` |
+| Location report | `getReports` (`geoTrackingReportsService.js:47`) → `GetEmpTrackLocationRports` (`GeoTrackingController.js:187`, `GeoTrackingDAL.js:481`) | `Sp_Geo_GetEmpTrackLocationRports` |
+| Trip list for maps | `fetchEmpTrackingIds` (`trackingTripService.js:125`) → `GetEmpTrackingIds` (`GeoTrackingController.js:259`, `GeoTrackingDAL.js:580`) | `Sp_Geo_GetEmpTrackingIDs` |
+| Optimised map path | `fetchOptimisedTripPath` (`trackingTripService.js:184`) → `getTripData` (`geoTrackingTripController.js:268`, `geoTrackingTripBLL.js:203`) | `SP_Geo_TrackingTrip_Get`; missing trip backfills from `Sp_Geo_GetEmpTrackingByTripID` then `SP_Geo_TrackingTrip_Insert` or `SP_Geo_TrackingTrip_Update` |
+| Last known location | `LiveLocationOverview.js:1041` → `GetAllEmployeesLastKnownLocation` (`GeoTrackingDAL.js:82`) or `GetReporteesLastKnownLocation` (`GeoTrackingDAL.js:67`) | `Sp_Geo_GetAllEmployeesLastKnownLocation` or `Sp_Geo_GetReporteesLastKnownLocation` |
+| Distance report (menu 618 and Leave & Attendance) | `GeoTrackingDistanceReports.js:183` → `GeoTrackingDistanceReport` (`GeoTrackingController.js:295`, `GeoTrackingDAL.js:640`) | `USP_GeoTrackingDistanceReport` |
+| Mobile GPS ingest (same router, not this screen) | `TrackLocation` / `TrackLocationBulk` (`GeoTrackingController.js:78`, `:87`) | `SP_Geo_InsertTrackingData` / `SP_Geo_InsertTrackingDataBulk` (read `TGeoTrackingConfig`) |
 
 ## API endpoints
 
-This aspx does not post back. All feature data goes through Core API (Authorize).
+These pages do not post back. Feature data goes through Core API with `Authorize`. Paths below are under `/api`.
+
+### Called by the admin screens
 
 | Verb | Route | Parameters | Purpose | Source |
 |---|---|---|---|---|
-| `GET` | `/api/geoTracking/GetAllTrackingConfigurations` | query `EmployerId`, `EmployeeId` | List config rows for the employer scoped to the login user | `GeoTrackingRoutes.js:28`, `GeoTrackingController.js:214`, `GeoTrackingDAL.js:532` |
-| `POST` | `/api/geoTracking/InsertTrackingConfiguration` | body employer, employee ids, interval, Auto/shift/attendance flags; `req.EID` as action-by | Upsert one config per employee | `GeoTrackingRoutes.js:29`, `GeoTrackingController.js:223`, `GeoTrackingDAL.js:559` |
-| `POST` | `/api/geoTracking/DeleteTrackingConfiguration` | body `EmployerId`, `GeoTrackingConfigIds` | Delete config rows for that employer | `GeoTrackingRoutes.js:30`, `GeoTrackingController.js:232`, `GeoTrackingDAL.js:573` |
-| `GET` | `/api/geoTracking/GetAllActiveEmployee` | query `EmployerId`, `EmployeeId` | Active employees for the config picker | `GeoTrackingRoutes.js:27`, `GeoTrackingDAL.js:519` |
-| `GET` | `/api/geoTracking/GetEmployeeListByOrgAndBU` | query `EmployerId`, `BusinessUnitIds`, `EmployeeId` | Employees for report/map/distance filters | `GeoTrackingRoutes.js:26`, `GeoTrackingDAL.js:506` |
-| `GET` | `/api/geoTracking/GetEmpTrackLocationRports` | query employer, date range, BU ids, employee ids, login employee | Tabular location report | `GeoTrackingRoutes.js:25`, `GeoTrackingDAL.js:491` |
-| `GET` | `/api/geoTracking/GetEmpTrackingIds` | query employer, tracking date, employee, timezone offset | Trip UDID list for maps | `GeoTrackingRoutes.js:31`, `GeoTrackingDAL.js:588` |
-| `GET` | `/api/geoTracking/GetEmpTrackingByTripID` | query employer, from date, employee ids, tracking ids, login employee | Map polyline points | `GeoTrackingRoutes.js:32`, `GeoTrackingDAL.js:604` |
-| `GET` | `/api/geoTracking/geoTrackingDistanceReport` | query start/end, employer, login employee, BU ids, employee ids, report type | Distance traveled grid | `GeoTrackingRoutes.js:35`, `GeoTrackingDAL.js:651` |
-| `GET` | `/api/preonboarding/GetEmployerList` | query `employeeId` | Organisation dropdown | `apiURLConstants.js:63` → `SP_GetEmployerList` |
-| `GET` | `/api/dashBoard/GetEmployerWebConfigBasedOnEmployerId` | query `employerId` | Customer mobile geo settings JSON | `DashBoardRoutes.js:70` → `SP_GetCustomerSettings` |
-| `GET` | `/api/recruitment/GetBusinessUnitsByEmployeeId` | query `employerid`, `employeeId` | BU multi-select | → `SP_AdminWM_GetBusinessUnitByOrg_EmployeeId` |
-| `GET` / `POST` | `/api/leave/getGridConfig`, `/api/leave/setGridConfig` | employee + page name / column payload | Column chooser for config and reports grids | → `SP_GetGridConfig`, `SP_InsertGridConfig` |
+| `GET` | `/geoTracking/GetAllTrackingConfigurations` | query `EmployerId`, `EmployeeId` (login user) | Config grid, scoped by role and location-BU | `GeoTrackingRoutes.js:28`, `GeoTrackingController.js:214` |
+| `POST` | `/geoTracking/InsertTrackingConfiguration` | body `EmployerId`, `EmployeeIds[]` (`ID`), `IsActive`, `TrackingInterval`, `DistanceFilter`, `IsAuto`, `TrackingOnShift`, `startTime`, `endTime`, `IsAttendanceBasedTrackingEnabled`; `ActionByEmployeeId` set from `req.EID` | Upsert one config per employee | `GeoTrackingRoutes.js:29`, `GeoTrackingController.js:223` |
+| `POST` | `/geoTracking/DeleteTrackingConfiguration` | body `EmployerId` required, `GeoTrackingConfigIds` required (array or comma string) | History then delete. Called from the menu 618 grid | `GeoTrackingRoutes.js:30`, `GeoTrackingController.js:233` |
+| `GET` | `/geoTracking/GetAllActiveEmployee` | query `EmployerId`, `EmployeeId` | Menu 618 employee picker | `GeoTrackingRoutes.js:27`, `GeoTrackingController.js:205` |
+| `GET` | `/geoTracking/GetEmployeeListByOrgAndBU` | query `EmployerId`, `BusinessUnitIds`, `EmployeeId` | Menu 618 report and map filters | `GeoTrackingRoutes.js:26`, `GeoTrackingController.js:196` |
+| `GET` | `/geoTracking/GetEmpTrackLocationRports` | query `EmployerId`, `TrackingFromDate`, `TrackingToDate`, `BusinessUnitIds`, `EmployeeIds`, `EmployeeId` | Location report rows | `GeoTrackingRoutes.js:25`, `GeoTrackingController.js:187` |
+| `GET` | `/geoTracking/GetEmpTrackingIds` | query `EmployerId`, `TrackingDate`, `EmployeeId`, `TimeZoneOffsetMinutes` | Trip UDIDs for a local date | `GeoTrackingRoutes.js:31`, `GeoTrackingController.js:259` |
+| `GET` | `/geoTracking/GetEmpTrackingByTripID` | query `EmployerId`, `TrackingFromDate`, `EmployeeIds`, `trackingIds`, `EmployeeId` | Raw points. Menu 618 maps call this directly; V2 maps reach it through trip-data backfill | `GeoTrackingRoutes.js:32`, `GeoTrackingController.js:268` |
+| `GET` | `/geoTracking/geoTrackingDistanceReport` | query `Startdate`, `EndDate`, `EmployerID`, `LoginEmployeeId`, `BusinessUnitIds`, `EmployeeIds`, `ReportType` | Distance grid on menu 618 and Leave & Attendance | `GeoTrackingRoutes.js:35`, `GeoTrackingController.js:295` |
+| `GET` | `/geoTracking/GetAllEmployeesLastKnownLocation` | query `employerId` | Location overview for an administrator | `GeoTrackingRoutes.js:11`, `GeoTrackingController.js:48` |
+| `GET` | `/geoTracking/GetReporteesLastKnownLocation` | query `employerId`, `employeeId` | Location overview for a non-administrator | `GeoTrackingRoutes.js:10`, `GeoTrackingController.js:36` |
+| `GET` | `/geoTracking/tracking-trips/trip-data` | query `employerId`, `employeeId`, `tripUDID`, `trackingDate`; optional `isTripLive`, `deviceUDID`, `trackingTimeZone`, `minDistMeters`, `epsilonMeters` | Optimised path. Completed trip returns `TMobileTrackingTrip` when present, otherwise builds it from raw points | `GeoTrackingTripRoutes.js:7`, `geoTrackingTripController.js:268` |
+| `GET` | `/mobileManagement/geo-tracking-config-history` | query `employerId`, `employeeIds`; optional `startDate`, `endDate` | Per-employee config audit for the V2 grid | `MobileManagementRoutes.js:11`, `mobileManagementController.js:155` |
+| `GET` | `/mobileManagement/lookup/employee-list` | query `employerId`, `employeeId`; optional `isAdmin`, `businessUnitIds` | V2 employee picker | `MobileManagementRoutes.js:15`, `mobileManagementController.js:216` |
+| `GET` | `/mobileManagement/lookup/business-units-by-employee-access` | query `employerId`, `employeeId` | BU filter on maps, reports, and overview | `MobileManagementRoutes.js:16`, `mobileManagementController.js:233` |
 
-`GeoTrackingRoutes_V2.js` / `_V3.js` declare the same geo paths. `routeIndex.js` mounts the unversioned `GeoTrackingRoutes.js`.
+### Same `/geoTracking` router, not called by these screens
+
+| Verb | Route | Parameters | Purpose | Source |
+|---|---|---|---|---|
+| `POST` | `/geoTracking/TrackLocation` | body tracking point | Single GPS insert | `GeoTrackingRoutes.js:15`, `GeoTrackingController.js:78` |
+| `POST` | `/geoTracking/TrackLocationBulk` | body array, `{ trackingData }`, or `{ location: [...] }` envelope | Bulk GPS insert | `GeoTrackingRoutes.js:16`, `GeoTrackingController.js:87` |
+| `GET` | `/geoTracking/GetTrackingConfiguration` | query `employerId`, `employeeId`, `TrackingDate` | Mobile read of one employee's mode | `GeoTrackingRoutes.js:17`, `GeoTrackingController.js:115` |
+| `GET` | `/geoTracking/GetUserSetupDetails` | query `employerId`, `employeeId`, `roleId` | Mobile setup | `GeoTrackingRoutes.js:7`, `GeoTrackingController.js:7` |
+| `GET` | `/geoTracking/GetMyTrackingData` | query `EmployerId`, `EmployeeId`, `StartTime`, `EndTime` | Employee's own points | `GeoTrackingRoutes.js:8`, `GeoTrackingController.js:17` |
+| `GET` | `/geoTracking/GetReporteesList` | query `employerId`, `employeeId` | Reportee list | `GeoTrackingRoutes.js:9`, `GeoTrackingController.js:27` |
+| `GET` | `/geoTracking/GetSubmittedTrackingData` | query `employerId`, `employeeId`, `date` | Submitted points | `GeoTrackingRoutes.js:12`, `GeoTrackingController.js:59` |
+| `POST` | `/geoTracking/UpdateTrackingDetails` | body | Update a tracking row | `GeoTrackingRoutes.js:13`, `GeoTrackingController.js:69` |
+| `GET` | `/geoTracking/GetEmpTrackingDetails` | query `EmployerId`, `TrackingFromDate`, `EmployeeId` | Tracking detail | `GeoTrackingRoutes.js:33`, `GeoTrackingController.js:277` |
+| `GET` | `/geoTracking/GetEmpTrackingTripByLastLoc` | query `EmployerId`, `TrackingFromDate`, `EmployeeId`, `trackingId` | Trip near a last location | `GeoTrackingRoutes.js:34`, `GeoTrackingController.js:286` |
+| `GET` | `/geoTracking/getSessionsDDL` | query `employerId` | Geo-attendance sessions | `GeoTrackingRoutes.js:18`, `GeoTrackingController.js:124` |
+| `GET` | `/geoTracking/getEmployeeSession` | query `employerId`, `employeeId` | Employee session | `GeoTrackingRoutes.js:19`, `GeoTrackingController.js:132` |
+| `POST` | `/geoTracking/insertGeoAttendance` | body | Geo attendance request | `GeoTrackingRoutes.js:20`, `GeoTrackingController.js:142` |
+| `GET` | `/geoTracking/getGeoAttendanceRequestList` | query `employeeId` | Request list | `GeoTrackingRoutes.js:21`, `GeoTrackingController.js:151` |
+| `GET` | `/geoTracking/getGeoAttendanceRequestDetails` | query `attendanceId` | Request detail | `GeoTrackingRoutes.js:22`, `GeoTrackingController.js:160` |
+| `POST` | `/geoTracking/approveRejectGeoAttendanceRequest` | body | Approve or reject | `GeoTrackingRoutes.js:23`, `GeoTrackingController.js:169` |
+| `GET` | `/geoTracking/getEmployeeRequestList` | query `employeeId` | Employee requests | `GeoTrackingRoutes.js:24`, `GeoTrackingController.js:178` |
+| `GET` | `/geoTracking/tracking-trips` | query `employerId`, `employeeId` or `loginEmployeeId`, optional `tripUDID`, `trackingDate`, `trackingFromDate`, `trackingToDate`, `isComplete`, `includePath` | List `TMobileTrackingTrip` | `GeoTrackingTripRoutes.js:10`, `geoTrackingTripController.js:312` |
+| `GET` | `/geoTracking/tracking-trips/:id` | path `id`; query `employerId`, `employeeId`, `includePath` | One trip | `GeoTrackingTripRoutes.js:11`, `geoTrackingTripController.js:161` |
+| `POST` | `/geoTracking/tracking-trips` | body employer, employee, trip UDID, start/end time and coordinates, `path[]`, optional device, timezone, distance, addresses, `isComplete` | Insert a trip | `GeoTrackingTripRoutes.js:12`, `geoTrackingTripController.js:106` |
+| `PUT` | `/geoTracking/tracking-trips/:id` | path `id` plus the same body fields, each optional except ids | Update a trip | `GeoTrackingTripRoutes.js:13`, `geoTrackingTripController.js:122` |
+| `DELETE` | `/geoTracking/tracking-trips/:id` | path `id`; query or body `employerId`, `employeeId` | Delete a trip | `GeoTrackingTripRoutes.js:14`, `geoTrackingTripController.js:139` |
+| `POST` | `/geoTracking/tracking-trips/finalize` | body `employerId`, `employeeId`, `tripUDID`, `trackingDate` required, optional device, timezone, optimization, `forceReFinalize`, `isComplete` | Persist an optimised path | `GeoTrackingTripRoutes.js:9`, `geoTrackingTripController.js:293` |
+| `GET` | `/geoTracking/tracking-trips/optimization-config` | none | Optimizer defaults, no procedure | `GeoTrackingTripRoutes.js:6`, `geoTrackingTripController.js:284` |
+| `GET` | `/geoTracking/tracking-trips/mobile-tracking` | query `employerId`, `employeeIds`, `fromDate`, `toDate`; optional `isComplete` | Trip rows from `SP_GetMobileTrackingTrip` | `GeoTrackingTripRoutes.js:8`, `geoTrackingTripController.js:253` |
 
 ## Stored procedures & tables involved
 
+`STOREPROCEDURE/Sp_Geo_GetEmpTrackingByTripID.sql` creates `Sp_Geo_GetEmpTrackingByTripID_Opt`. The DAL still executes `Sp_Geo_GetEmpTrackingByTripID`. Sibling files `_Opt.sql` and `_OptV2.sql` exist.
+
 | Object | File | Purpose | Wiki |
 |---|---|---|---|
-| [Sp_GetAllTrackingConfigurations](/docs/database/hrms/Sp_GetAllTrackingConfigurations) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetAllTrackingConfigurations.sql` | List tracking configs for an employer | `llm-wiki/reference/tables/hrms.md` |
-| [SP_InsertTrackingConfiguration](/docs/database/hrms/SP_InsertTrackingConfiguration) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_InsertTrackingConfiguration.sql` | Upsert one employee config | same |
-| [SP_Geo_InsertTrackingConfigHistory](/docs/database/hrms/SP_Geo_InsertTrackingConfigHistory) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_InsertTrackingConfigHistory.sql` | History row on add/update | same |
-| [SP_Geo_TrackingConfig_Delete](/docs/database/hrms/SP_Geo_TrackingConfig_Delete) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingConfig_Delete.sql` | History then delete configs | same |
-| [SP_BGV_GetAllActiveEmployee](/docs/database/hrms/SP_BGV_GetAllActiveEmployee) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_BGV_GetAllActiveEmployee.sql` | Active employee picker | same |
-| [SP_GetEmployeeListByOrgAndBU](/docs/database/hrms/SP_GetEmployeeListByOrgAndBU) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetEmployeeListByOrgAndBU.sql` | Employees by org and optional BUs | same |
-| [Sp_Geo_GetEmpTrackLocationRports](/docs/database/hrms/Sp_Geo_GetEmpTrackLocationRports) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackLocationRports.sql` | Location report rows | same |
-| [Sp_Geo_GetEmpTrackingIDs](/docs/database/hrms/Sp_Geo_GetEmpTrackingIDs) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingIDs.sql` | Trip UDIDs for a local date | same |
-| [Sp_Geo_GetEmpTrackingByTripID_Opt](/docs/database/hrms/Sp_Geo_GetEmpTrackingByTripID_Opt) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingByTripID.sql` | Inventoried script currently creates `_Opt` (DAL still executes `Sp_Geo_GetEmpTrackingByTripID`) | same |
-| [USP_GeoTrackingDistanceReport](/docs/database/hrms/USP_GeoTrackingDistanceReport) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTrackingDistanceReport.sql` | Distance aggregation | same |
-| [USP_GeoTracking_EmployeeList](/docs/database/hrms/USP_GeoTracking_EmployeeList) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTracking_EmployeeList.sql` | Role-scoped employee id set | same |
-| [Sp_InsertActivityLog](/docs/database/hrms/Sp_InsertActivityLog) | existing page | Page-open activity | — |
-| [SP_GetCustomerSettings](/docs/database/hrms/SP_GetCustomerSettings) | existing page | Web/mobile customer JSON | — |
-| [SP_AdminWM_GetBusinessUnitByOrg_EmployeeId](/docs/database/hrms/SP_AdminWM_GetBusinessUnitByOrg_EmployeeId) | existing page | BU list | — |
-| `SP_GetEmployerList` | `STOREPROCEDURE/SP_GetEmployerList.sql` | Org list | No page yet |
-| `SP_GetGridConfig` / `SP_InsertGridConfig` | leave DAL | Grid column prefs | No page yet |
-| [Fn_GetEmployeeName](/docs/database/hrms/Fn_GetEmployeeName) | existing | Display name | — |
-| [FN_LocationBU_GetEmployeeDetails](/docs/database/hrms/FN_LocationBU_GetEmployeeDetails) | existing | Location-BU scope | — |
-| [USP_TFN_TUserEmployeeRole](/docs/database/hrms/USP_TFN_TUserEmployeeRole) | existing | Role type for scope | — |
-
-Primary tables: `TGeoTrackingConfig`, `TGeoTrackingConfig_History`, `TMobileTracking`, plus `TEmployee` / `TEmployeeInfo` / `TEmployerDetails` / `TOrgHierarchyDetails` for joins.
+| `Sp_GetAllTrackingConfigurations` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetAllTrackingConfigurations.sql` | Config grid. Joins `TGeoTrackingConfig`, `TEmployee`, `TEmployeeInfo`, `TEmployerDetails`, and `FN_LocationBU_GetEmployeeDetails` | `llm-wiki/reference/tables/hrms.md` |
+| `SP_InsertTrackingConfiguration` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_InsertTrackingConfiguration.sql` | Upsert one employee. Modes Auto, Manual, As Per Attendance | same |
+| `SP_Geo_InsertTrackingConfigHistory` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_InsertTrackingConfigHistory.sql` | Insert `TGeoTrackingConfig_History` | same |
+| `SP_Geo_TrackingConfig_Delete` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingConfig_Delete.sql` | Copy then delete `TGeoTrackingConfig` | same |
+| `SP_GetAllGeoTrackingConfigHistory` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetAllGeoTrackingConfigHistory.sql` | History list for the V2 grid | same |
+| `USP_GeoTracking_EmployeeList` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTracking_EmployeeList.sql` | Role-scoped employee ids used by the config list and distance report | same |
+| `SP_Geo_GetEmployeeList` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_GetEmployeeList.sql` | V2 picker. Reads `TEmployee`, `TEmployeeInfo`, `TORGChart`, `TEmployerDetails` | same |
+| `Sp_Geo_GetBusinessUnitsByEmployeeAccess` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetBusinessUnitsByEmployeeAccess.sql` | BU filter | — |
+| `Sp_Geo_GetEmpTrackLocationRports` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackLocationRports.sql` | Location report from `TMobileTracking` | `llm-wiki/reference/tables/hrms.md` |
+| `Sp_Geo_GetEmpTrackingIDs` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingIDs.sql` | Trip UDIDs from `TMobileTracking` | same |
+| `Sp_Geo_GetEmpTrackingByTripID` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingByTripID.sql` | File creates `_Opt`. DAL name is `Sp_Geo_GetEmpTrackingByTripID`. Reads `TMobileTracking` | same |
+| `USP_GeoTrackingDistanceReport` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTrackingDistanceReport.sql` | Distance aggregation from `TMobileTracking` | same |
+| `SP_Geo_TrackingTrip_Get` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Get.sql` | Read `TMobileTrackingTrip` | — |
+| `SP_Geo_TrackingTrip_Insert` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Insert.sql` | Insert `TMobileTrackingTrip` | — |
+| `SP_Geo_TrackingTrip_Update` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Update.sql` | Update `TMobileTrackingTrip` | — |
+| `SP_Geo_TrackingTrip_Delete` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Delete.sql` | Delete `TMobileTrackingTrip` | — |
+| `SP_GetMobileTrackingTrip` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetMobileTrackingTrip.sql` | Trip list by employee and date | — |
+| `SP_Geo_InsertTrackingData` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_InsertTrackingData.sql` | Mobile single-point insert into `TMobileTracking`, reading `TGeoTrackingConfig` | `llm-wiki/domain/attendance-lifecycle.md` |
+| `SP_Geo_InsertTrackingDataBulk` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_InsertTrackingDataBulk.sql` | Mobile bulk insert | same |
+| `TGeoTrackingConfig` | `HRMS-DATABASE/HRMS/TABLES/TGeoTrackingConfig.sql` plus `DDL/alter table.sql` and `DDL/Alter_TGeoTrackingConfig_IsAttendanceBasedTrackingEnabled.sql` | Per-employee interval, distance filter, mode, window, enable flag | `llm-wiki/reference/tables/hrms.md` |
+| `TGeoTrackingConfig_History` | `HRMS-DATABASE/HRMS/TABLES/TGeoTrackingConfig_History.sql` plus audit and attendance alters | Audit mirror, including `ActionType`, `ConfigJson`, `ActionByEmployeeId` | same |
+| `TMobileTracking` | `HRMS-DATABASE/HRMS/TABLES/TMobileTracking.sql` plus `DDL/alter table.sql` and `DDL/TMobileTracking_NewTrackingColumns.sql` | GPS points. `CreatedOn` renamed to `TrackingDate` | same |
+| `TMobileTrackingTrip` | `HRMS-DATABASE/HRMS/TABLES/TMobileTrackingTrip.sql` plus `DDL/TMobileTrackingTrip_DistanceAddress.sql` | Stored path JSON, start/end, distance, addresses | — |
 
 ## Table relationships
 
-`TABLES/TGeoTrackingConfig.sql` declares a clustered PK on `GeoTrackingConfigId` and no foreign keys. History and mobile tracking tables are separate scripts without declared FKs to the config table in this checkout.
+`CREATE TABLE` scripts for these four tables declare no foreign keys. `TGeoTrackingConfig` has a clustered primary key on `GeoTrackingConfigId`. `TMobileTracking` and `TMobileTrackingTrip` have clustered primary keys. The history script declares `HGeoTrackingConfigId` as `IDENTITY` and does not declare a primary key. Employee, employer, and trip links below are column conventions.
+
+The attendance-lifecycle diagram does not include these tables. It only records that `TGeoTrackingConfig` has no declared foreign key and is outside the punch pipeline.
 
 ```mermaid
 erDiagram
@@ -190,9 +227,12 @@ erDiagram
     bit IsActive
     bit TrackingIsAuto
     bit TrackingOnShift
+    varchar startTime
+    varchar endTime
     bit IsAttendanceBasedTrackingEnabled
   }
   TGeoTrackingConfig_History {
+    int HGeoTrackingConfigId
     int GeoTrackingConfigId
     int EmployerId
     int EmployeeId
@@ -208,63 +248,91 @@ erDiagram
     decimal Latitude
     decimal Longitude
     datetime TrackingDate
-    decimal Distance
+  }
+  TMobileTrackingTrip {
+    int MobileTrackingTripId PK
+    int EmployerId
+    int EmployeeId
+    varchar TripUDID
+    nvarchar PathJson
+    bit IsComplete
   }
   TEmployee {
     int EmployeeId PK
     int Employerid
-    char IsActive
   }
-  TGeoTrackingConfig ||--o{ TGeoTrackingConfig_History : "audit"
-  TEmployee ||--o{ TGeoTrackingConfig : "configured for"
-  TEmployee ||--o{ TMobileTracking : "GPS points"
+  TGeoTrackingConfig ||--o{ TGeoTrackingConfig_History : "GeoTrackingConfigId (no FK declared)"
+  TEmployee ||--o{ TGeoTrackingConfig : "EmployeeId (no FK declared)"
+  TEmployee ||--o{ TMobileTracking : "EmployeeId (no FK declared)"
+  TEmployee ||--o{ TMobileTrackingTrip : "EmployeeId (no FK declared)"
+  TMobileTracking ||--o{ TMobileTrackingTrip : "TripUDID (no FK declared)"
 ```
 
 ## Known gaps
 
-- Inventoried `STOREPROCEDURE/Sp_Geo_GetEmpTrackingByTripID.sql` runs `CREATE OR ALTER PROCEDURE … Sp_Geo_GetEmpTrackingByTripID_Opt` (and may create an index). `GeoTrackingDAL.GetEmpTrackingByTripID` still `.execute("Sp_Geo_GetEmpTrackingByTripID")`. No `CREATE` for the exact name `Sp_Geo_GetEmpTrackingByTripID` remains under `STOREPROCEDURE/`. Separate `_Opt.sql` / `_OptV2.sql` files exist; `_Opt` inventory changeset is commented out.
-- `TFN_DateRangeByReportType` used by `USP_GeoTrackingDistanceReport` is only a synonym script under `DML/72154/` pointing at `HRM_CL_TIMEPORT`. No HRMS function body in this repo; no database page written.
-- `SP_GetEmployerList`, `SP_GetGridConfig`, and `SP_InsertGridConfig` are called from this UI; no Backstage database pages were written for them in this pass.
-- Path casing: on-disk folder is `DashBoard_React`; `routeConstants.js` and the aspx `ResolveUrl` use `Dashboard_React`. Area folder is `GeoTRacking`.
-- Mobile Management GeoTracking (`HRM/MobileManagement/Areas/GeoTracking`) and legacy `HRM/GeoTracking` are out of scope for this left-nav item.
-- SystemModel-2 has no dedicated Admin Configuration GeoTracking workflow page.
+- Two live menus. 618 is Admin Configuration **GeoTracking** on `DashBoard_React`. 1299 is **Geo Tracking** under Mobile Management. This guide keeps the published submenu GeoTracking and includes both hosts.
+- `HRM/GeoTracking/GeoTracking.aspx` is not in `HRMS.Web.csproj`. `HRMS.Shared` `GeoTrackingBLL` / `GeoTrackingDAL` (Enterprise Library, `InsertTrackingConfiguration` / `UpdateTrackingConfiguration` / `GetAllTrackingConfigurations`) are only referenced from commented code in `EmployeeRemoteLocation.aspx.cs`.
+- `GeoTrackingRoutes_V2.js`, `GeoTrackingRoutes_V3.js`, `GeoTrackingDAL_V2.js`, and `GeoTrackingDAL_V3.js` duplicate the V1 surface. `routeIndex.js` mounts V1 only.
+- `GeoTrackingConfigService.deleteTrackingConfig` has no caller under Mobile Management. Delete remains on `GeoTrackingConfigTable.js`.
+- Inventoried `Sp_Geo_GetEmpTrackingByTripID.sql` creates `Sp_Geo_GetEmpTrackingByTripID_Opt`. Callers still execute `Sp_Geo_GetEmpTrackingByTripID`.
+- `USP_GeoTrackingDistanceReport` calls `TFN_DateRangeByReportType`. That object is a synonym script under `DML/72154/` aimed at `HRM_CL_TIMEPORT`, with no function body in this repo.
+- `DML/DML_GeoTracking_TabDetails_Configuration.sql` checks `TTabModuleMapping.Tabid = 552` before inserting the tab 616 module row.
+- Bulk remote-location import (`uspRemoteLocationGeoTracking`, `SSIS_Temp_RemoteLocationGeoTracking`) and `SP_TGeoTrackingConfig_DeleteByEmployee` are in the database and are not called by these screens.
+- On-disk folder is `DashBoard_React`; menu URL and `routeConstants.js` use `Dashboard_React`. The area folder is `GeoTRacking`.
+- SystemModel-2 has no GeoTracking workflow page. TDG HRMS DB has no `llm-wiki` directory in this checkout.
 
 ## Reference
 
-Confidence is medium: the React → `/api/geoTracking` → `GeoTrackingDAL` → procedure names are verified in SourceCode. The trip-by-id procedure name mismatch between DAL and the inventoried SQL file lowers confidence for that path. Nested encryption and name helpers already have database pages and were left unchanged.
+Confidence is medium. The Mobile Management and menu 618 React paths, the mounted `/api/geoTracking` and `/api/mobileManagement` routes, and the procedure names in `GeoTrackingDAL.js` and `geoTrackingTripDAL.js` were read from source. The trip-by-id script name mismatch, and the split between menu 618 and menu 1299, keep this below high.
 
 ### SourceCode
 
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/MobileManagement.aspx`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/MobileManagement.aspx.cs`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/MobileManagementShell.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Common/menuIds.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Common/apiConstants/geoTrackingEndpoints.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Areas/GeoTracking/Containers/GeoTrackingHome.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Areas/GeoTracking/Components/GeoTrackingConfigV2.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Areas/GeoTracking/services/geoTrackingConfigService.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Areas/GeoTracking/services/geoTrackingReportsService.js`
+- `HRMS.Web/HRMS.Web/HRM/MobileManagement/Areas/GeoTracking/services/trackingTripService.js`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/GeoTracking.aspx`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/GeoTracking.aspx.cs`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Containers/GeoTrack.js`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/GeoTrackingConfig.js`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/GeoTrackingConfigTable.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/TrackingLoction.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/TrackingLocationSearch.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/GeoTrackingMapSearch.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/GeoTRacking/Components/GeoTrackingDistanceReports.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Common/apiURLConstants.js`
-- `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Common/routeConstants.js`
 - `HRMS.Web/HRMS.Web/HRM/DashBoard_React/Areas/routes.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/routeIndex.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/GeoTrackingRoutes.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/GeoTrackingTripRoutes.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/MobileManagementRoutes.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/GeoTrackingController.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Controllers/geoTrackingTripController.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/GeoTrackingDAL.js`
-- `HRMS.Shared/HRMS.DataContract/Common/Enums.cs` (`GeoTracking = 349`)
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/geoTrackingTripDAL.js`
+- `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/mobileManagementDAL.js`
+- `HRMS.Shared/HRMS.BusinessLayer/GeoTrackingBLL.cs`
+- `HRMS.Shared/HRMS.DataAccessLayer/GeoTrackingDAL.cs`
 
 ### TDG HRMS DB
 
+- `llm-wiki/domain/attendance-lifecycle.md` (Backstage mirror; DB repo folder absent)
 - `llm-wiki/reference/tables/hrms.md` (`TGeoTrackingConfig`, `TGeoTrackingConfig_History`, `TMobileTracking`)
-- `llm-wiki/domain/attendance-lifecycle.md`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetAllTrackingConfigurations.sql`
+- `HRMS-DATABASE/HRMS/DDL/NewSubmenuAdditionForMobileManagement_GeoTracking_1299.sql`
+- `HRMS-DATABASE/HRMS/DML/Insert Tmenu.sql` (menu 618)
+- `HRMS-DATABASE/HRMS/DML/DML_GeoTracking_TabDetails_Configuration.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_InsertTrackingConfiguration.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_InsertTrackingConfigHistory.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingConfig_Delete.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_BGV_GetAllActiveEmployee.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetEmployeeListByOrgAndBU.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetAllTrackingConfigurations.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetAllGeoTrackingConfigHistory.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackLocationRports.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingIDs.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_Geo_GetEmpTrackingByTripID.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTrackingDistanceReport.sql`
-- `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GeoTracking_EmployeeList.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Insert.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Geo_TrackingTrip_Get.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TGeoTrackingConfig.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TGeoTrackingConfig_History.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TMobileTracking.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TMobileTrackingTrip.sql`

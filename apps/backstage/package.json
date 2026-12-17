@@ -20,6 +20,7 @@
     "@hrms/azure-devops": "*",
     "@hrms/database-inspector": "*",
     "@hrms/db": "*",
+    "@hrms/error-trace": "*",
     "@hrms/inspector": "*",
     "@hrms/showplan": "*",
     "@xyflow/react": "^12.12.1",

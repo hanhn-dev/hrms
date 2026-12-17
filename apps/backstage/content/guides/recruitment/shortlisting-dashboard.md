@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-08-18
+last-analyzed: 2026-12-16
 menu: Recruitment
 submenu: Shortlisting Dashboard
 ---
@@ -11,7 +11,7 @@ submenu: Shortlisting Dashboard
 
 A recruiter opens **Recruitment → Shortlisting Dashboard** when sourced candidates are ready to be sent to a hiring manager, and a hiring manager lands here when they need to approve, reject, or hold those people. The page is a working grid: they filter by status, recruiter, organisation, and a date window (default last 30 days), tick rows that are still **Ready for Shortlisting** (stored status `Submitted`), optionally CC other employees, and click **Send For Shortlisting**. That flips the mapping to `Sent For Shortlisting`, writes workflow rows of type `ShortlistedCandidate`, and queues email. **Preview** opens a printable candidate pack for the same selection. Clicking a name encrypts the shortlist id and opens the in-page candidate profile, where a hiring manager can Approve (`ShortListed`), Reject, or On Hold.
 
-An email or home-page notification with `NotificationId` on the query string changes the title to **Shortlisting Approval Dashboard**, hides the send/filter chrome, and loads only `Sent For Shortlisting` rows the logged-in person can act on (hiring manager or RRS approver).
+A non-empty `NotificationId` on the query string hides the send and filter chrome and loads only `Sent For Shortlisting` rows the logged-in person can act on (hiring manager or RRS approver). A separate `EmailRedirect` query flag changes the title to **Shortlisting Approval Dashboard**.
 
 **Who's involved:**
 
@@ -83,6 +83,7 @@ flowchart TD
   ApprSP --> Map
   ApprSP --> Hist["USP_RRS_TRRSShortListCandidateHistory_Save"]
   ApprSP --> WfDisp["SP_CM_ApproveWorkFlowRequest / SP_CM_RejectWorkFlowRequest"]
+  ApprSP --> CandMail["SP_RecruitmentNotificationToCandidate when scheduler is active"]
 
   Grid -->|"Preview"| Enc2["GET api/recruitment/encryption"]
   Enc2 --> Preview["PreviewCandidateShortlisting.aspx sibling page"]
@@ -117,7 +118,8 @@ sequenceDiagram
   SP->>DB: UPDATE TRRSShortListCandidate status Sent For Shortlisting
   SP->>DB: UPDATE TRRSCandidateMapping stage Shortlisting status Sent For Shortlisting
   SP->>DB: INSERT TRequestWorkflows RequestType ShortlistedCandidate
-  opt hiring manager is not the only RRS approver
+  opt approved-by list is not the hiring manager id
+    SP->>DB: INSERT TRequestWorkflows for the hiring manager
     SP->>DB: INSERT TEmailNotification template ShortlistedCandidate
   end
   App-->>UI: success toast then reload
@@ -142,15 +144,20 @@ sequenceDiagram
   alt already ShortListed Rejected or OnHold
     SP-->>App: already action is taken
     App-->>UI: failure toast
-  else Approve
-    SP->>DB: UPDATE TRRSShortListCandidate and TRRSCandidateMapping to ShortListed
-    SP->>DB: SP_CM_ApproveWorkFlowRequest ShortlistedCandidate
-  else Reject
-    SP->>DB: UPDATE status Rejected
-    SP->>DB: SP_CM_RejectWorkFlowRequest ShortlistedCandidate
-  else On Hold
-    SP->>DB: UPDATE mapping OnHoldDate OnHoldExpiryDate OnHoldBy
-    SP->>DB: INSERT TEmailNotification
+  else status is still open
+    alt Approve
+      SP->>DB: UPDATE TRRSShortListCandidate and TRRSCandidateMapping to ShortListed
+      SP->>DB: SP_CM_ApproveWorkFlowRequest ShortlistedCandidate
+    else Reject
+      SP->>DB: UPDATE status Rejected
+      SP->>DB: SP_CM_RejectWorkFlowRequest ShortlistedCandidate
+    else On Hold
+      SP->>DB: UPDATE mapping OnHoldDate OnHoldExpiryDate OnHoldBy
+      SP->>DB: INSERT TEmailNotification
+    end
+    opt StatusEmailToCandidate scheduler IsActive is true
+      SP->>DB: EXEC SP_RecruitmentNotificationToCandidate
+    end
   end
   App-->>UI: success toast and redirect
   Note over Approver,DB: End - candidate is ShortListed Rejected or OnHold
@@ -158,18 +165,18 @@ sequenceDiagram
 
 ## Entry points
 
-> `ShortlistingDashboard_New.aspx` is the live Recruitment → Shortlisting Dashboard shell (`TMenuHierarchy` menu id `125` under parent `69`). The React router in `routes.js` mounts `CandidateShortLisingContainer` at `RouteConstants.CANDIDATE_SHORT_LISTING`. A legacy WebForms page `HRM/Recruitment/ShortlistingDashboard.aspx` (same menu id constant `125`) still exists and is not this React path.
+> `ShortlistingDashboard_New.aspx` is the live Recruitment → Shortlisting Dashboard shell (`TMenuHierarchy` menu id `125` under parent `69`). The React router in `routes.js` mounts `CandidateShortLisingContainer` at `RouteConstants.CANDIDATE_SHORT_LISTING`. A legacy WebForms page `HRM/Recruitment/ShortlistingDashboard.aspx` (same menu id constant `125`) still exists and is not this React path. SourceCode `docs/SystemModels/SystemModel-2` has no shortlisting workflow page.
 
 | UI page / route | Purpose |
 |---|---|
-| `/HRM/Recruitment_React/ShortlistingDashboard_New.aspx` | Main Shortlisting Dashboard. Stamps employee, employer, role, global-access, optional decrypted `candId`, email, and BU label into hidden fields, then loads `BuildJS/recruitment.min.js`. Logs activity `ShortlistingDashboard` (enum `392`). Query `Filter`, `employer`, `NotificationId`, `EmailRedirect`, `EmployeeID` change default filters and the approval-dashboard chrome. |
+| `/HRM/Recruitment_React/ShortlistingDashboard_New.aspx` | Main Shortlisting Dashboard. Stamps employee, employer, role, global-access, optional decrypted `candId`, email, and BU label into hidden fields, then loads the Vite entry from `BuildJS/.vite/manifest.json` (`ViteManifestReader.GetEntryFileName()`, fallback `BuildJS/recruitment.min.js`). Query `Filter`, `employer`, `NotificationId`, `EmailRedirect`, `EmployeeID` change default filters and chrome. `EmailRedirect` switches the title to **Shortlisting Approval Dashboard**. A non-empty `NotificationId` hides the send and filter chrome. |
 | In-page `CandidateDetails` | Opened from a grid name click (`shortlistingGrid=true`, encrypted shortlist id, mapping id, hiring-manager employee id). Approve / Reject / On Hold live here. Not a separate menu item. |
 | `/HRM/Recruitment/PreviewCandidateShortlisting.aspx` | Popup from **Preview** (`shortlistID` encrypted with the encryption route, plus `mappingId` and `isCTCAccess`). Not this menu item. |
 | `/HRM/Recruitment_React/ViewCandidate_New.aspx` | Email-redirect click encrypts shortlist id and mapping id, then navigates here. Not this menu item. |
 | Right-side `RightPanel` modal | TAT / conversation / attachment drawer for one `ShortListId`. Shared recruitment drawer, not a separate route. |
 | `/HRM/Recruitment/ShortlistingDashboard.aspx` | Legacy WebForms dashboard. Uses `CandidateShortlistingBLL` / `CandidateShortlistingDAL` and `Sp_RRS_GetCandidateShortlistingDashboard`. |
 
-`ShortlistingDashboard_New.aspx.cs` only reads session values and decrypts optional query `candId`; feature logic lives in `shortListing.js` and the Node recruitment API. Encrypt for navigation uses the .NET Web API, not the Node app.
+`ShortlistingDashboard_New.aspx.cs` only reads session values and decrypts optional query `candId`; feature logic lives in `shortListing.js` and the Node recruitment API. Encrypt for navigation uses the .NET Web API, not the Node app. `ActivityDescription.ShortlistingDashboard` (enum `392`) is declared and is not called from this page.
 
 ## Code → database call chain
 
@@ -177,21 +184,21 @@ The live SPA constants for this page resolve to `/recruitment/...` routes. The o
 
 | Entry point | DAL / BLL method (`file:line`) | Stored procedure |
 |---|---|---|
-| Page load — CTC unit access for Preview | `GetCTCAccessEmployeeData` (`dashboardController.js:2883`, `dashBoardDAL.js:4300`) | `USP_EmployeeAccessPermission_List` |
-| Page load — saved column order | `GetGridConfig` (`recruitmentController.js:2523`, `recruitmentDAL.js:6642`) | `SP_RRS_GetGridConfig` |
-| Page load — recruiter filter and `isRecruiter` | `GetRecruitersList` (`recruitmentController.js:803`, `recruitmentDAL.js:2396`) | `Sp_GetRecruiterMstr` |
-| Page load — status multi-select | `GetCandidateStatusFromMaster` (`recruitmentController.js:2667`, `recruitmentDAL.js:6958`) | `SP_RRS_GetCandidateStatusFromMaster` |
+| Page load — CTC unit access for Preview | `GetCTCAccessEmployeeData` (`dashboardController.js:3016`, `dashBoardDAL.js:4395`) | `USP_EmployeeAccessPermission_List` |
+| Page load — saved column order | `GetGridConfig` (`recruitmentController.js:2525`, `recruitmentDAL.js:6642`) | `SP_RRS_GetGridConfig` |
+| Page load — recruiter filter and `isRecruiter` | `GetRecruitersList` (`recruitmentController.js:805`, `recruitmentDAL.js:2396`) | `Sp_GetRecruiterMstr` |
+| Page load — status multi-select | `GetCandidateStatusFromMaster` (`recruitmentController.js:2669`, `recruitmentDAL.js:6958`) | `SP_RRS_GetCandidateStatusFromMaster` |
 | Page load — CC employee list | `GetEmployeesByOrganization` (`recruitmentController.js:35`, `recruitmentDAL.js:16`) | `SP_AdminEMP_GetEmpListByOrg` |
 | After employee list — hide Send when skip-workflow | `GetWorkFlowDetails` (`recruitmentController.js:224`, `recruitmentDAL.js:155`) | `SP_CM_GetWorkflowTreeXmlDetailsByPageTitle` (`pageTitle` `ShortlistedCandidate`) |
-| Page load / search — main shortlisting grid | `GetShortLisingDashboard` (`recruitmentController.js:721`, `recruitmentDAL.js:2107`) | `Sp_RRS_GetShortlistingDashboard` (internally also `Sp_RRS_GetRecruitmentPermissions`) |
-| Global-access org list (picker and `getEmployerIds`) | `GetOrganizationList` (`recruitmentController.js:233`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
-| Save organisation selection | `InsertMultiOrg` (`recruitmentController.js:2459`, `recruitmentDAL.js:6488`) | `Sp_RRS_InsertMultiOrg` |
-| Send For Shortlisting | `UpdateShortListingStatus` (`recruitmentController.js:821`, `recruitmentDAL.js:2450`) | `Sp_RRS_UpdCandidateShortListStatus` |
+| Page load / search — main shortlisting grid | `GetShortLisingDashboard` (`recruitmentController.js:723`, `recruitmentDAL.js:2107`) | `Sp_RRS_GetShortlistingDashboard` (internally also `Sp_RRS_GetRecruitmentPermissions`) |
+| Global-access org list (picker and `getEmployerIds`) | `GetOrganizationList` (`recruitmentController.js:235`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
+| Save organisation selection | `InsertMultiOrg` (`recruitmentController.js:2461`, `recruitmentDAL.js:6488`) | `Sp_RRS_InsertMultiOrg` |
+| Send For Shortlisting | `UpdateShortListingStatus` (`recruitmentController.js:823`, `recruitmentDAL.js:2450`) | `Sp_RRS_UpdCandidateShortListStatus` |
 | Click candidate name — encrypt shortlist id | `EncryptValue` (`HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs:550`) | none (in-process encryption) |
 | Preview — encrypt comma-separated shortlist ids | `EncryptionValue` (`HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs:535`) | none (in-process encryption; different helper than `encryptvalue`) |
-| In-page Approve / Reject / On Hold | `UpdateShortlistingApproval` (`recruitmentController.js:2046`, `recruitmentDAL.js:5536`) | `SP_RRS_UpdShortlistCandidateStatus` (internally `USP_RRS_TRRSShortListCandidateHistory_Save`, `SP_CM_ApproveWorkFlowRequest` / `SP_CM_RejectWorkFlowRequest`) |
-| Drawer — comment list | `GetCandidateComments` (`recruitmentController.js:979`, `recruitmentDAL.js:2996`) | `Sp_RRS_GetCandidateComment` |
-| Drawer — add comment | `InsertCandidateComments` (`recruitmentController.js:988`, `recruitmentDAL.js:3021`) | `Sp_RRS_InsertCandidateComment` |
+| In-page Approve / Reject / On Hold | `UpdateShortlistingApproval` (`recruitmentController.js:2048`, `recruitmentDAL.js:5536`) | `SP_RRS_UpdShortlistCandidateStatus` (internally `USP_RRS_TRRSShortListCandidateHistory_Save`, `SP_CM_ApproveWorkFlowRequest` / `SP_CM_RejectWorkFlowRequest`, and optional `SP_RecruitmentNotificationToCandidate`) |
+| Drawer — comment list | `GetCandidateComments` (`recruitmentController.js:981`, `recruitmentDAL.js:2996`) | `Sp_RRS_GetCandidateComment` |
+| Drawer — add comment | `InsertCandidateComments` (`recruitmentController.js:990`, `recruitmentDAL.js:3021`) | `Sp_RRS_InsertCandidateComment` |
 
 There is **no BLL layer** on the Node path. The controller calls `recruitmentDAL.js` directly. The React code-behind does not make data-access calls. The legacy WebForms dashboard does use `CandidateShortlistingBLL` / `CandidateShortlistingDAL`.
 
@@ -199,21 +206,21 @@ There is **no BLL layer** on the Node path. The controller calls `recruitmentDAL
 
 | Verb | Route | Parameters | Purpose | Source |
 |---|---|---|---|---|
-| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId` (int, required), `EmployeeAccessPermissionID` (this page `null`), `employeeId` (int) | Unit ids the user may see CTC for; passed to Preview as `isCTCAccess` | `DashBoardRoutes.js:260`, `dashboardController.js:2883` |
-| `GET` | `/recruitment/getGridConfig` | query `employerId` (int, required), `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (this page `Shortlist_Grid`) | Saved column sequence (`ConfigType` `GridFormat`) | `RecruitmentRoutes.js:214`, `recruitmentController.js:2523` |
-| `GET` | `/recruitment/getRecruitersList` | query `employerid` (int, required), `isactive` (this page `true`), `employeeId` (optional in signature; this page sends it). DAL only binds `@employerid` | Recruiter multi-select; default to the logged-in recruiter | `RecruitmentRoutes.js:72`, `recruitmentController.js:803` |
-| `GET` | `/recruitment/getCandidateStatusFromMaster` | query `employerId` (int, required), `dashboard` (string, required; this page `Shortlisting`) | Status filter options (excludes `Un-Tagged`) | `RecruitmentRoutes.js:230`, `recruitmentController.js:2667` |
+| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId` (int, required), `EmployeeAccessPermissionID` (this page `null`), `employeeId` (int) | Unit ids the user may see CTC for; passed to Preview as `isCTCAccess` | `DashBoardRoutes.js:274`, `dashboardController.js:3016` |
+| `GET` | `/recruitment/getGridConfig` | query `employerId` (int, required), `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (this page `Shortlist_Grid`) | Saved column sequence (`ConfigType` `GridFormat`) | `RecruitmentRoutes.js:214`, `recruitmentController.js:2525` |
+| `GET` | `/recruitment/getRecruitersList` | query `employerid` (int, required), `isactive` (this page `true`), `employeeId` (optional in signature; this page sends it). DAL only binds `@employerid` | Recruiter multi-select; default to the logged-in recruiter | `RecruitmentRoutes.js:72`, `recruitmentController.js:805` |
+| `GET` | `/recruitment/getCandidateStatusFromMaster` | query `employerId` (int, required), `dashboard` (string, required; this page `Shortlisting`) | Status filter options (excludes `Un-Tagged`) | `RecruitmentRoutes.js:230`, `recruitmentController.js:2669` |
 | `GET` | `/recruitment/getOrganizationEmployees` | query `organizationId` (int, required), `employeeId` (int) | CC employee multi-select | `RecruitmentRoutes.js:9`, `recruitmentController.js:35` |
-| `GET` | `/recruitment/getWorkFlowDetails` | query `employerId` (int, required; `assertEmployerAccess`), `pageTitle` (this page `ShortlistedCandidate`), `employeeId` (sent by caller; live controller uses `req.EID`) | `WorkflowId` and `SkipWorkFlow` for the Send button | `RecruitmentRoutes.js:21`, `recruitmentController.js:224` |
-| `GET` | `/recruitment/getShortLisingDashboard` | query `employerid`, `employeeid`, `multiOrg`, `selectedStatusIds`, `selectedRecruiterIds`, `notificationId`, `fromDate`, `toDate`, `EmployerIds` | Main grid. Route name is misspelled `getShortLisingDashboard` | `RecruitmentRoutes.js:63`, `recruitmentController.js:721` |
-| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (picker remaps `shortlistingDashboard_Grid` to `recruitmentDashboard_Grid`; `getEmployerIds` also uses `recruitmentDashboard_Grid`) | Organisations and saved selection for global-access users | `RecruitmentRoutes.js:22`, `recruitmentController.js:233` |
-| `POST` | `/recruitment/insertMultiOrg` | body `employeeId`, `gridId`, `configType` (`employerDropdown`), `config` (comma-separated employer ids) | Persist the organisation picker | `RecruitmentRoutes.js:207`, `recruitmentController.js:2459` |
-| `POST` | `/recruitment/updateShortListingStatus` | body `shortListId.value` (comma-separated ids), `rRSId.value` (this page sends `RRSNumber`, not `RRSId`), `updatedBy.value`, `wfId.value`, `intimationTo.value` | Send selected candidates for shortlisting | `RecruitmentRoutes.js:74`, `recruitmentController.js:821` |
+| `GET` | `/recruitment/getWorkFlowDetails` | query `employerId` (int, required; `assertEmployerAccess`), `pageTitle` (this page `ShortlistedCandidate`), `employeeId` (sent by caller). Missing or the string `null` becomes SQL null; any other query value is replaced with `req.EID` | `WorkflowId` and `SkipWorkFlow` for the Send button | `RecruitmentRoutes.js:21`, `recruitmentController.js:224` |
+| `GET` | `/recruitment/getShortLisingDashboard` | query `employerid`, `employeeid`, `multiOrg`, `selectedStatusIds`, `selectedRecruiterIds`, `notificationId`, `fromDate`, `toDate`, `EmployerIds` | Main grid. Route name is misspelled `getShortLisingDashboard` | `RecruitmentRoutes.js:63`, `recruitmentController.js:723` |
+| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (picker remaps `shortlistingDashboard_Grid` to `recruitmentDashboard_Grid`; `getEmployerIds` also uses `recruitmentDashboard_Grid`) | Organisations and saved selection for global-access users | `RecruitmentRoutes.js:22`, `recruitmentController.js:235` |
+| `POST` | `/recruitment/insertMultiOrg` | body `employeeId`, `gridId`, `configType` (`employerDropdown`), `config` (comma-separated employer ids) | Persist the organisation picker | `RecruitmentRoutes.js:207`, `recruitmentController.js:2461` |
+| `POST` | `/recruitment/updateShortListingStatus` | body `shortListId.value` (comma-separated ids), `rRSId.value` (this page sends `RRSNumber`, not `RRSId`), `updatedBy.value`, `wfId.value`, `intimationTo.value` | Send selected candidates for shortlisting | `RecruitmentRoutes.js:74`, `recruitmentController.js:823` |
 | `GET` | `api/recruitment/encryptvalue` | query `value` (string, required; shortlist id) | Encrypt id for the in-page profile. .NET Web API via `APIHelper.getNetApi`, not Node | `HRMS.WebAPI/Controllers/RecruitmentController.cs:550` |
 | `GET` | `api/recruitment/encryption` | query `value` (string, required; comma-separated shortlist ids) | Encrypt ids for Preview. Different .NET helper than `encryptvalue` | `HRMS.WebAPI/Controllers/RecruitmentController.cs:535` |
-| `POST` | `/recruitment/updateShortlistingApproval` | body `shortlistId`, `status` (`ShortListed` / `Rejected` / `OnHold`), `updatedBy`, `Comments`, `mappingId`, `onHoldExpiryDate` | Approve, reject, or hold from the in-page profile | `RecruitmentRoutes.js:173`, `recruitmentController.js:2046` |
-| `GET` | `/recruitment/getCandidateComments` | query `shortlistid`, `employerid`, `candidateId` (this page null), `SourceId` (this page null) | Drawer comment list | `RecruitmentRoutes.js:89`, `recruitmentController.js:979` |
-| `POST` | `/recruitment/insertCandidateComments` | body `candidateid`, `shortlistid`, `SourceId`, `comment`, `createdBy`, `createdForPage` (this page `Shortlisting Dashboard`), `employerId` | Insert a drawer comment | `RecruitmentRoutes.js:90`, `recruitmentController.js:988` |
+| `POST` | `/recruitment/updateShortlistingApproval` | body `shortlistId`, `status` (`ShortListed` / `Rejected` / `OnHold`), `updatedBy`, `Comments`, `mappingId`, `onHoldExpiryDate` | Approve, reject, or hold from the in-page profile | `RecruitmentRoutes.js:173`, `recruitmentController.js:2048` |
+| `GET` | `/recruitment/getCandidateComments` | query `shortlistid`, `employerid`, `candidateId` (this page null), `SourceId` (this page null) | Drawer comment list | `RecruitmentRoutes.js:89`, `recruitmentController.js:981` |
+| `POST` | `/recruitment/insertCandidateComments` | body `candidateid`, `shortlistid`, `SourceId`, `comment`, `createdBy`, `createdForPage` (this page `Shortlisting Dashboard`), `employerId` | Insert a drawer comment | `RecruitmentRoutes.js:90`, `recruitmentController.js:990` |
 
 ## Stored procedures & tables involved
 
@@ -232,15 +239,17 @@ There is **no BLL layer** on the Node path. The controller calls `recruitmentDAL
 | `Tcandidatesource` | `HRMS-DATABASE/HRMS/TABLES/Tcandidatesource.sql` | Source-channel name on the grid; Send special-cases `Employee Referral` | `llm-wiki/reference/tables/hrms.md` |
 | `TRecruiter` | catalogued in wiki | Recruiter filter and recruiter name on the grid | `llm-wiki/reference/tables/hrms.md` |
 | `TRequestWorkflows` | `HRMS-DATABASE/HRMS/TABLES/TRequestWorkflows.sql` | Send inserts pending rows (`RequestType` `ShortlistedCandidate`, `RequestTransid` = shortlist id). No FK declared | `llm-wiki/reference/tables/hrms.md`, `llm-wiki/domain/approval-workflow.md` |
-| `TEmailNotification` | catalogued in wiki | Queued `ShortlistedCandidate` mail on Send (when hiring manager ≠ sole approver) and On Hold | `llm-wiki/reference/tables/hrms.md` |
+| `TEmailNotification` | catalogued in wiki | Queued `ShortlistedCandidate` mail on Send (when the approved-by list is not the hiring manager id) and On Hold | `llm-wiki/reference/tables/hrms.md` |
 | `TWorkflowManagement` | catalogued in wiki | `ShortlistedCandidate` definition; `SkipWorkFlow` hides Send | `llm-wiki/reference/tables/hrms.md` |
 | `TRRS_GRID_CONFIG` | catalogued in wiki | Saved organisation picker (`ConfigType` `employerDropdown`) | `llm-wiki/reference/tables/hrms.md` |
 | `TRRSPageConfig` | catalogued in wiki | Saved grid column order for `Shortlist_Grid` | `llm-wiki/reference/tables/hrms.md` |
 | `tRRSCandidateComments` | catalogued in wiki | Drawer comments. PK only; no FK declared | `llm-wiki/reference/tables/hrms.md` |
 | `TOrgHierarchyDetails` / `TTitle` / `TMSkills` / `TEmployerDetails` | catalogued in wiki | BU name, job title, skill names, org filter | `llm-wiki/reference/tables/hrms.md` |
+| `TJobSchedulerConfiguration` | catalogued in wiki | Employer flag `StatusEmailToCandidate` / `IsActive` that gates the candidate status email | `llm-wiki/reference/tables/hrms.md` |
 | `Sp_RRS_GetShortlistingDashboard` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetShortlistingDashboard.sql` | Grid query over mapping + shortlist + skills + claim filter | — |
 | `Sp_RRS_UpdCandidateShortListStatus` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_UpdCandidateShortListStatus.sql` | Send For Shortlisting cursor update + workflow + email | — |
 | `SP_RRS_UpdShortlistCandidateStatus` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_UpdShortlistCandidateStatus.sql` | Approve / Reject / On Hold | — |
+| `SP_RecruitmentNotificationToCandidate` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RecruitmentNotificationToCandidate.sql` | Optional candidate status email when the scheduler flag is active | — |
 | `SP_RRS_GetCandidateStatusFromMaster` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetCandidateStatusFromMaster.sql` | Status dropdown (`dashboard` `Shortlisting`) | — |
 | `SP_RRS_GetGridConfig` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetGridConfig.sql` | Column format from `TRRSPageConfig` | — |
 | `SP_CM_GetWorkflowTreeXmlDetailsByPageTitle` | catalogued in wiki | Resolve `ShortlistedCandidate` workflow | `llm-wiki/domain/approval-workflow.md` |
@@ -254,6 +263,7 @@ There is **no BLL layer** on the Node path. The controller calls `recruitmentDAL
 | `USP_RRS_TRRSShortListCandidateHistory_Save` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_RRS_TRRSShortListCandidateHistory_Save.sql` | History row on approval update | — |
 | `Sp_RRS_GetRecruitmentPermissions` | called from the get procedure | BU-scoped claim filter (`@BusinessUnitIds`) | — |
 | `Sp_RRS_GetCandidateShortlistingDashboard` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetCandidateShortlistingDashboard.sql` | Legacy WebForms grid. Not on the React path | — |
+| `SP_UpdShortlistCandidateStatus` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_UpdShortlistCandidateStatus.sql` | Sibling of the RRS approval procedure. No SourceCode caller found | — |
 
 ## Table relationships
 
@@ -282,11 +292,12 @@ erDiagram
 
 - There is **no** recruitment-specific canonical domain page in `llm-wiki/domain/`, and SourceCode `docs/SystemModels/SystemModel-2` has no Shortlisting workflow page in this checkout. Behaviour above is from SourceCode + procedure scripts. `llm-wiki/domain/employee-lifecycle.md` only names recruitment as the candidate stage before employment.
 - Two dashboards share menu id `125`. This guide documents the React `ShortlistingDashboard_New.aspx` path. `HRM/Recruitment/ShortlistingDashboard.aspx` plus `CandidateForShortlisting.aspx` still compile and call `Sp_RRS_GetCandidateShortlistingDashboard` / `SP_RRS_UpdShortlistCandidateStatus` through `CandidateShortlistingDAL`. `Constants.URL_RECRUITMENT_SHORTLIST_DASHBOARD` still points at the WebForms page. This checkout has no `TMenuDetails` NavigateURL update for menu `125`, so which URL the live left-nav uses was not confirmed from DML.
+- `ActivityDescription.ShortlistingDashboard` (`392` in `Enums.cs`) is not passed to `CommonUtil.LogActivity` from either dashboard page.
 - `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment`. `RecruitmentRoutes_V2.js` / `RecruitmentRoutes_V3.js` exist on disk and are not mounted. Duplicate keys in `apiURLConstants.js` leave the trailing `/recruitment/...` constants as the live SPA values.
 - Organisation picker for this page **saves and reads** `TRRS_GRID_CONFIG` under grid id `recruitmentDashboard_Grid`. `Sp_RRS_GetShortlistingDashboard` would fall back to `shortlistingDashboard_Grid` only when `EmployerIds` is null and `@IsStatusCount` is 0; the live page always passes `EmployerIds` from the shared recruitment-dashboard config.
 - Send posts `rRSId.value` from `RRSNumber`. The procedure looks up `TRRSDetails` with `Where RRSNumber=@RRSId`, so the name is wrong but the lookup matches. Preview's same-RRS check uses `RRSId`.
 - `GetRecruitersList` accepts `isactive` and `employeeId` in the controller signature, but the DAL only binds `@employerid` before executing `Sp_GetRecruiterMstr`.
-- `GetWorkFlowDetails` and `GetGridConfig` ignore the query `employeeId` and use `req.EID`.
+- `GetGridConfig` ignores the query `employeeId` and uses `req.EID`. `GetWorkFlowDetails` passes null when the query value is missing or the string `null`; otherwise it also substitutes `req.EID`.
 - `getRequestListGridDatainitally` remaps `Interview On Hold` on `this.ShortListingList` but `setState({ gridData: data })` keeps the unmapped API rows. Checkbox enablement reads `gridData`.
 - `getFeedbackComments` is implemented and never bound (the Candidate ID column onClick is commented out). `downloadFile` is likewise unused in the current render.
 - `INSERT_MULTIORG` in the live constants block is `recruitment/insertMultiOrg` (no leading `/`). Other live keys keep the leading slash.
@@ -294,6 +305,8 @@ erDiagram
 - Shared `RightPanel` can call further recruitment endpoints (attachments, images, milestones, offer letters). This page mounts it with `CandidateId` and `SourceId` null and `ShortListId` set, so only the shortlist-scoped comment/attachment/TAT path is in play here.
 - In-page `CandidateDetails` loads additional candidate-profile endpoints not listed above. Those belong to the profile overlay, not the grid.
 - `USP_EmployeeAccessPermission_List` / employee-access-permission tables are not catalogued in `llm-wiki/reference/tables/hrms.md`.
+- `SP_UpdShortlistCandidateStatus` sits next to `SP_RRS_UpdShortlistCandidateStatus` and has no caller in SourceCode. The React and WebForms approval paths both execute the `SP_RRS_` procedure.
+- Send always inserts `TRequestWorkflows` for every id in the approved-by split, and additionally inserts a hiring-manager workflow row plus `TEmailNotification` only when that approved-by string is not the hiring manager id.
 
 ## Reference
 
@@ -303,6 +316,7 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/ShortlistingDashboard_New.aspx`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/ShortlistingDashboard_New.aspx.cs`
+- `HRMS.Web/HRMS.Web/HRM/Recruitment_React/ViteManifestReader.cs`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/routes.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Common/routeConstants.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Common/apiURLConstants.js`
@@ -315,6 +329,7 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 - `HRMS.Web/HRMS.Web/HRM/Recruitment/ShortlistingDashboard.aspx.cs`
 - `HRMS.Shared/HRMS.DataAccessLayer/Recruitment/CandidateShortlistingDAL.cs`
 - `HRMS.Shared/HRMS.BusinessLayer/Recruitment/CandidateShortlistingBLL.cs`
+- `HRMS.Shared/HRMS.DataContract/Common/Enums.cs`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/routeIndex.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/RecruitmentRoutes.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/DashBoardRoutes.js`
@@ -326,7 +341,7 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 
 ### TDG HRMS DB
 
-- `llm-wiki/reference/tables/hrms.md`
+- `llm-wiki/reference/tables/hrms.md` (mirrored under `apps/backstage/content/llm-wiki/`; the DB repo has no `llm-wiki/` folder in this checkout)
 - `llm-wiki/domain/employee-lifecycle.md`
 - `llm-wiki/domain/approval-workflow.md`
 - `HRMS-DATABASE/HRMS/TABLES/TRRSShortListCandidate.sql`
@@ -339,7 +354,9 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetShortlistingDashboard.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_UpdCandidateShortListStatus.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_UpdShortlistCandidateStatus.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RecruitmentNotificationToCandidate.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetCandidateStatusFromMaster.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetGridConfig.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetCandidateShortlistingDashboard.sql`
+- `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_UpdShortlistCandidateStatus.sql`
 - `HRMS-DATABASE/HRMS/DML/DML TMenuDetails Notifications under Recruitment.sql`

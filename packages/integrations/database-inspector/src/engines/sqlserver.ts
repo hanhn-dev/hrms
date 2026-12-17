@@ -28,11 +28,14 @@ import type {
   ExecuteStoredProcedureRequest,
   ObjectDetailsRequest,
   ProcedureParameterDescriptor,
+  SearchStoredProcedureTextRequest,
+  SearchStoredProcedureTextResult,
   StoredProcedureExecutionResult,
   StoredProcedureInsight,
   StoredProcedureRequest,
 } from '../types.js';
 import {
+  asString,
   buildObjectId,
   emptyObjectStructure,
   normalizeDefinition,
@@ -310,6 +313,97 @@ export async function getSqlServerStoredProcedureDependencies(
   try {
     await ensureSqlServerObjectExists(pool, request.schema, request.name, 'storedProcedure');
     return await loadSqlServerRoutineInsight(pool, request, 'storedProcedure');
+  } finally {
+    await pool.close().catch(() => undefined);
+  }
+}
+
+const DEFAULT_SP_TEXT_SEARCH_LIMIT = 25;
+const MAX_SP_TEXT_SEARCH_LIMIT = 50;
+const MAX_SP_DEFINITION_CHARS = 200_000;
+
+type SqlServerProcedureTextRow = {
+  schema_name: string;
+  object_name: string;
+  definition: string | null;
+};
+
+/**
+ * Find stored procedures whose definition contains the query substring (case-insensitive).
+ */
+export async function searchSqlServerStoredProcedureText(
+  config: DatabaseMcpConfig,
+  request: SearchStoredProcedureTextRequest,
+): Promise<SearchStoredProcedureTextResult> {
+  const query = request.query.trim();
+  if (query.length < 2) {
+    return {
+      matches: [],
+      truncated: false,
+      queryScript: '',
+      warnings: ['Query must be at least 2 characters.'],
+    };
+  }
+
+  const limit = Math.min(
+    Math.max(1, request.limit ?? DEFAULT_SP_TEXT_SEARCH_LIMIT),
+    MAX_SP_TEXT_SEARCH_LIMIT,
+  );
+  const schema = (request.schema ?? config.schema)?.trim() || undefined;
+  if (schema) {
+    assertSqlIdentifier(schema, 'Schema');
+  }
+
+  const sqlText = `
+SELECT TOP (@limit)
+  OBJECT_SCHEMA_NAME(o.object_id) AS schema_name,
+  o.name AS object_name,
+  m.definition AS definition
+FROM sys.objects AS o
+INNER JOIN sys.sql_modules AS m ON m.object_id = o.object_id
+WHERE o.type = 'P'
+  AND m.definition IS NOT NULL
+  AND CHARINDEX(@needle, m.definition) > 0
+  AND (@schema IS NULL OR OBJECT_SCHEMA_NAME(o.object_id) = @schema)
+ORDER BY o.name;
+`.trim();
+
+  const pool = await connectSqlServer(config);
+  try {
+    const result = await pool
+      .request()
+      .input('limit', sql.Int, limit + 1)
+      .input('needle', sql.NVarChar, query)
+      .input('schema', sql.NVarChar, schema ?? null)
+      .query(sqlText);
+
+    const rows = (result.recordset ?? []) as SqlServerProcedureTextRow[];
+    const truncated = rows.length > limit;
+    const limited = truncated ? rows.slice(0, limit) : rows;
+    const warnings: string[] = [];
+
+    const matches = limited.map((row) => {
+      const definition = asString(row.definition) ?? '';
+      let clipped = definition;
+      if (definition.length > MAX_SP_DEFINITION_CHARS) {
+        clipped = `${definition.slice(0, MAX_SP_DEFINITION_CHARS)}…`;
+        warnings.push(
+          `Definition for ${row.schema_name}.${row.object_name} was truncated for transport.`,
+        );
+      }
+      return {
+        schema: asString(row.schema_name) ?? 'dbo',
+        name: asString(row.object_name) ?? '',
+        definition: clipped,
+      };
+    });
+
+    return {
+      matches,
+      truncated,
+      queryScript: sqlText,
+      warnings,
+    };
   } finally {
     await pool.close().catch(() => undefined);
   }

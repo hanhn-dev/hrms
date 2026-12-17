@@ -94,6 +94,7 @@ DB_MCP_SQLITE_PATH=./fixtures/sample.sqlite
 3. SP text: `db_get_stored_procedure_script` (or object details with `kind: "storedProcedure"`).
 4. Sample rows: `db_execute_select` with a single `SELECT` / `WITH…SELECT`.
 5. Leave `DB_MCP_ALLOW_EXECUTE=false` unless you intentionally need `db_execute_stored_procedure`.
+6. Error Trace: `db_trace_error` with the client message → review origin/condition/plan → on **db-mcp-dev** only, `db_preview_error_setup` then `db_apply_error_setup` (Replica→DEV).
 
 ## Tool surface
 
@@ -106,5 +107,8 @@ DB_MCP_SQLITE_PATH=./fixtures/sample.sqlite
 - `db_get_stored_procedure_dependencies`
 - `db_execute_select`
 - `db_execute_stored_procedure` — requires `DB_MCP_ALLOW_EXECUTE=true`
+- `db_trace_error` — catalog → local scan → live SP text; returns condition, plan, recipe, feature routing
+- `db_preview_error_setup` — Replica→DEV repro preview + confirm token (`DB_MCP_ALLOW_ERROR_SETUP=true` on DEV only)
+- `db_apply_error_setup` — apply the preview token on DEV
 
 Tool responses are JSON payloads in `content[0].text`. Successful mutation tools return `OperationResult`; unsupported and rejected requests are also normalized into the same JSON envelope. `db_execute_stored_procedure` returns a `StoredProcedureExecutionResult` that includes the bound parameters, unmatched payload keys, and (when executed) recordsets. `db_execute_select` returns `{ rows, rowCount, truncated, maxRows, queryScript }`.

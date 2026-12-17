@@ -15,6 +15,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "postinstall": "patch-package && node scripts/fix-next-postcss.mjs && npm dedupe --ignore-scripts",
     "backstage": "npm run dev --workspace=apps/backstage",
+    "webhook": "npm run start:all --workspace=apps/az-webhook",
     "index:error-catalog": "npm run index:error-catalog --workspace=apps/backstage",
     "scan:errors": "npm run index:error-catalog --workspace=apps/backstage",
     "autofill": "npm run build --workspace=apps/autofill",

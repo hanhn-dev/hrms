@@ -1,6 +1,6 @@
 ---
 confidence: medium
-last-analyzed: 2026-08-19
+last-analyzed: 2026-12-16
 menu: Recruitment
 submenu: Candidate Dashboard
 ---
@@ -112,7 +112,7 @@ flowchart TD
   SaveGridSP --> GridCfg
 ```
 
-The grid procedure also returns a second result set of expected-joining history counts (`TRRSCandidateHistory` grouped by candidate). Recruiter / Administrator / `TRecruiter` users skip the hiring-manager reportee filter. Source channel comes from `Tcandidatesource` on the shortlist row. Pipeline options fall back to `TRRSManualStatus` rows with `EmployerId = 0` when the session employer has none.
+The grid procedure also returns a second result set of expected-joining history counts (`TRRSCandidateHistory` grouped by candidate, joined to `tRRSCandidateComments`). Recruiter / Administrator / `TRecruiter` users skip the hiring-manager reportee filter. Source channel comes from `Tcandidatesource` on the shortlist row. Pipeline options fall back to `TRRSManualStatus` rows with `EmployerId = 0` when the session employer has none. The grid procedure applies the same fallback when it labels `ManualStatusId`.
 
 ## Request journey
 
@@ -131,94 +131,93 @@ sequenceDiagram
   Recruiter->>UI: pick date and a change reason
   UI->>App: POST /recruitment/UpdateJoiningDate
   App->>SP: Sp_UpdateCandidateField ColumnName ExpectedJoiningDate
-  alt candidate id not in TRRSCandidate
-    SP-->>App: Candidateid not found
-    App-->>UI: failed to update joining date
-  else candidate exists
+  alt candidate id is in TRRSCandidate
     SP->>DB: UPDATE TRRSCandidate ExpectedJoiningDate
     SP->>DB: INSERT TRRSCandidateHistory UpdatedFields ExpectedJoiningDate
     SP->>DB: UPDATE TRRSShortListCandidate ExpectedJoiningDate
     SP->>DB: INSERT tRRSCandidateComments via Sp_RRS_InsertCandidateComment
     App-->>UI: success toast and history count plus one
+  else candidate id is missing
+    SP-->>App: RAISERROR Candidateid not found severity 10
   end
   Note over Recruiter,DB: End - new date shows on the row and the history badge increments
 ```
 
-Pipeline-status changes are a smaller write on the same grid (`Sp_Update_ManualStatus` sets `TRRSCandidateMapping.ManualStatusId`) and do not toast. Actual joining date uses the same `UpdateJoiningDate` route with `type` `ActualDoj`, which the DAL maps to column `Doj`; that path does not write history or a comment.
+Pipeline-status changes are a smaller write on the same grid (`Sp_Update_ManualStatus` sets `TRRSCandidateMapping.ManualStatusId`) and do not toast. Actual joining date uses the same `UpdateJoiningDate` route with `type` `ActualDoj`, which the DAL maps to column `Doj`; that path does not write history or a comment, and the grid toasts success when the call resolves. The expected-date popup is `ExpectedDateOfJoining` in `candidate-custom-component.js`.
 
 ## Entry points
 
-> `CandidateDashboard_New.aspx` is the live Recruitment → Candidate Dashboard shell (`TMenuHierarchy` menu id `74` under parent `69`, `AppConstants.CNST_CANDIDATE_DASHBOARD`). Shared constant `URL_RECRUITMENT_CANDIDATE_DASHBOARD` / `URL_RRS_CANDIDATEDASHBOARD` points at this page. The React router in `routes.js` mounts `CandidateDashboardContainer` at `RouteConstants.CANDIDATE_DASHBOARD`. The older WebForms `HRM/Recruitment/CandidateDashboard.aspx` is still compiled (`RouteConstants.CANDIDATE_DASHBOARD_OLD`) and still calls `Sp_RRS_GetCandidateDashboard` through `CandidateDAL`. `SSPCandidateDashboard.aspx` is a separate route.
+> `CandidateDashboard_New.aspx` is the live Recruitment → Candidate Dashboard shell. A menu XML snapshot in `DML/Tmenudetails DML.sql` nests **Candidate Dashboard** (value `74`) under **Recruitment** (value `69`). `AppConstants.CNST_CANDIDATE_DASHBOARD` is `74`. Shared constants `URL_RECRUITMENT_CANDIDATE_DASHBOARD` and `URL_RRS_CANDIDATEDASHBOARD` point at this page. The React router in `routes.js` mounts `CandidateDashboardContainer` at `RouteConstants.CANDIDATE_DASHBOARD`. The shell loads the recruitment bundle through `ViteManifestReader.GetEntryFileName()`, not a hardcoded `recruitment.min.js`. The older WebForms `HRM/Recruitment/CandidateDashboard.aspx` is still compiled (`RouteConstants.CANDIDATE_DASHBOARD_OLD`) and still calls `Sp_RRS_GetCandidateDashboard` through `CandidateBLL` → `CandidateDAL`. `SSPCandidateDashboard.aspx` is a separate route. `HRM/PreOnBoarding/CandidateDashBoard.aspx` is a pre-onboarding shell and is not this menu item.
 
 | UI page / route | Purpose |
 |---|---|
-| `/HRM/Recruitment_React/CandidateDashboard_New.aspx` | Main Candidate Dashboard. Stamps employee, employer, role, global-access, optional decrypted `candId`, email, and BU label into hidden fields, then loads `BuildJS/recruitment.min.js`. Logs activity `CandidateDashboard` (enum `394`). |
+| `/HRM/Recruitment_React/CandidateDashboard_New.aspx` | Main Candidate Dashboard. Stamps employee, employer, role, global-access, optional decrypted `candId`, email, and BU label into hidden fields, then loads the Vite entry from `BuildJS/`. |
 | Query `Filter`, `RRSId`, `countFlag`, `RRSIdRedirected`, `viewRRSStatus`, `JobLocation` | Opened from View RRS / Recruitment Dashboard with a status or RRS pre-filter. `countFlag` clears the date window and keeps rows whose `StatusName` matches `viewRRSStatus`. |
-| `/HRM/Recruitment_React/CandidateDashboard_New.aspx` CandidateDetails overlay | Opened from a grid name click (`ShortlistID` encrypted). Not a separate menu item. |
+| `/HRM/Recruitment_React/CandidateDashboard_New.aspx` CandidateDetails overlay | Opened from a grid name click (`ShortlistID` encrypted, stored in `sessionStorage` key `candidateDetailsPage`). Not a separate menu item. |
 | `/HRM/Recruitment_React/CandidateDashboard_New.aspx` RRSform overlay | Opened from an RRS number click (`mode=vw`). Hidden when manual-approval is on and the row has no job location. |
-| `/HRM/Recruitment/CandidateDashboard.aspx` | Legacy WebForms charts + grid. Uses `CandidateDAL` / `Sp_RRS_GetCandidateDashboard`. Not wired in the React router. |
+| `/HRM/Recruitment/CandidateDashboard.aspx` | Legacy WebForms charts + grid. Uses `CandidateBLL` / `CandidateDAL` / `Sp_RRS_GetCandidateDashboard`. Not wired in the React router. |
 | `/HRM/Recruitment_React/SSPCandidateDashboard.aspx` | SSP / hiring-manager shell (`Sp_RRS_GetCandidateDashboardSSP`). Separate route `SSP_CANDIDATE_DASHBOARD`. |
-| Right-side `RightPanel` modal | Conversation / attachment / TAT drawer for one `ShortListId` and `CandidateId`. Shared recruitment drawer, not a separate route. |
+| Right-side `RightPanel` modal | Conversation / attachment / TAT drawer for one `ShortListId` and `CandidateId`. `CreatedForPage` is `Candidate Dashboard`. Shared recruitment drawer, not a separate route. |
 
-`CandidateDashboard_New.aspx.cs` only reads session values and decrypts optional query `candId`; feature logic lives in `candidate-dashboard.js` and the Node / .NET APIs. Encrypt for navigation uses the .NET Web API, not the Node app. View RRS can call `getHasAccessToCandidateDashboard` before linking here; this page itself does not.
+`CandidateDashboard_New.aspx.cs` only reads session values and decrypts optional query `candId`; feature logic lives in `candidate-dashboard.js` and the Node / .NET APIs. Encrypt for navigation uses the .NET Web API, not the Node app. View RRS can call `getHasAccessToCandidateDashboard` before linking here; this page itself does not. Activity enum `CandidateDashboard = 394` exists in `Enums.cs` and is not written by this page's code-behind.
 
 ## Code → database call chain
 
-The live SPA constants for this page resolve to `/recruitment/...` routes (and `/dashBoard/...` for CTC access). The older `/v2/recruitment/...` and `/v3/recruitment/...` variants remain in `apiURLConstants.js`, but the duplicate keys later in the file make the plain `/recruitment/...` versions the ones this bundle uses. `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment`.
+The live SPA constants for this page resolve to `/recruitment/...` routes (and `/dashBoard/...` for CTC access). The older `/v2/recruitment/...` and `/v3/recruitment/...` variants remain in `apiURLConstants.js`, but the duplicate keys later in the file make the plain `/recruitment/...` versions the ones this bundle uses. `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment` and `DashBoardRoutes.js` at `/dashBoard`.
 
 | Entry point | DAL / BLL method (`file:line`) | Stored procedure |
 |---|---|---|
-| Page load — EDOJ reason list | `GetChangeDateReason` (`recruitmentController.js:5048`, `recruitmentDAL.js:9824`) | `GetTRRSChangeDateReason` |
-| Page load — CTC-visible business units | `GetCTCAccessEmployeeData` (`dashboardController.js:2883`, `dashBoardDAL.js:4300`) | `USP_EmployeeAccessPermission_List` |
-| Page load — saved column order | `GetGridConfig` (`recruitmentController.js:2523`, `recruitmentDAL.js:6642`) | `SP_RRS_GetGridConfig` |
-| Page load — in-process RRS dropdown | `GetRRSIdsInProcess` (`recruitmentController.js:3567`, `recruitmentDAL.js:9271`) | `SP_RRS_GetInprocessRRS` |
-| Page load — whether RRS overlay needs job location | `GetCustomerManualApprovalSettings` (`recruitmentController.js:3184`, `recruitmentDAL.js:8376`) | `USP_GetCustomerManualApprovalSettings` |
-| After dates — recruiter dropdown and `isRecruiter` | `GetRecruitersList` (`recruitmentController.js:803`, `recruitmentDAL.js:2396`) | `Sp_GetRecruiterMstr` |
-| After dates — `isRecruitmentAdmin` | `GetEmployeeListAsRoleType` (`recruitmentController.js:3882`, `recruitmentDAL.js:9728`) | `SP_GetEmployeeListAsRoleType` |
-| After recruiters — status dropdown | `GetCandidateStatusFromMaster` (`recruitmentController.js:2667`, `recruitmentDAL.js:6958`) | `SP_RRS_GetCandidateStatusFromMaster` |
-| Before grid — organisation ids (and pipeline list) | `GetOrganizationList` (`recruitmentController.js:233`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
-| After parent org — pipeline dropdown | `GetCandidatePipelineStatus` (`recruitmentController.js:5017`, `recruitmentDAL.js:9754`) | `Sp_GetActiveTRRSManualStatus` |
-| Search / first load — main grid | `GetCandidateDetails` (`recruitmentController.js:875`, `recruitmentDAL.js:2585`) | `SP_RRS_GetCandidateDashboardNEW` (internally also `Sp_RRS_GetRecruitmentPermissions`) |
-| Save organisation selection | `InsertMultiOrg` (`recruitmentController.js:2459`, `recruitmentDAL.js:6488`) | `Sp_RRS_InsertMultiOrg` |
+| Page load — EDOJ reason list | `GetChangeDateReason` (`recruitmentController.js:5050`, `recruitmentDAL.js:9828`) | `GetTRRSChangeDateReason` |
+| Page load — CTC-visible business units | `GetCTCAccessEmployeeData` (`dashboardController.js:3016`, `dashBoardDAL.js:4395`) | `USP_EmployeeAccessPermission_List` |
+| Page load — saved column order | `GetGridConfig` (`recruitmentController.js:2525`, `recruitmentDAL.js:6642`) | `SP_RRS_GetGridConfig` |
+| Page load — in-process RRS dropdown | `GetRRSIdsInProcess` (`recruitmentController.js:3569`, `recruitmentDAL.js:9274`) | `SP_RRS_GetInprocessRRS` |
+| Page load — whether RRS overlay needs job location | `GetCustomerManualApprovalSettings` (`recruitmentController.js:3186`, `recruitmentDAL.js:8376`) | `USP_GetCustomerManualApprovalSettings` |
+| After dates — recruiter dropdown and `isRecruiter` | `GetRecruitersList` (`recruitmentController.js:805`, `recruitmentDAL.js:2396`) | `Sp_GetRecruiterMstr` |
+| After dates — `isRecruitmentAdmin` | `GetEmployeeListAsRoleType` (`recruitmentController.js:3884`, `recruitmentDAL.js:9732`) | `SP_GetEmployeeListAsRoleType` |
+| After recruiters — status dropdown | `GetCandidateStatusFromMaster` (`recruitmentController.js:2669`, `recruitmentDAL.js:6958`) | `SP_RRS_GetCandidateStatusFromMaster` |
+| Before grid — organisation ids (and pipeline list) | `GetOrganizationList` (`recruitmentController.js:235`, `recruitmentDAL.js:943`) | `SP_AdminRM_GetGlobalAccessEmployerList` |
+| After parent org — pipeline dropdown | `GetCandidatePipelineStatus` → `GetPipelineStatus` (`recruitmentController.js:5019`, `recruitmentDAL.js:9758`) | `Sp_GetActiveTRRSManualStatus` |
+| Search / first load — main grid | `GetCandidateDetails` (`recruitmentController.js:877`, `recruitmentDAL.js:2585`) | `SP_RRS_GetCandidateDashboardNEW` (internally also `Sp_RRS_GetRecruitmentPermissions`) |
+| Save organisation selection | `InsertMultiOrg` (`recruitmentController.js:2461`, `recruitmentDAL.js:6488`) | `Sp_RRS_InsertMultiOrg` |
 | Click candidate name — encrypt shortlist id | `EncryptValue` (`HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs:550`) | none (in-process encryption) |
-| Pipeline dropdown | `UpdatePipelineStatus` (`recruitmentController.js:5027`, `recruitmentDAL.js:9777`) | `Sp_Update_ManualStatus` |
-| Expected or actual joining date | `UpdateJoiningDate` (`recruitmentController.js:5038`, `recruitmentDAL.js:9795`) | `Sp_UpdateCandidateField` (EDOJ also `Sp_RRS_InsertCandidateComment`) |
-| History badge on expected joining date | `GetCandidateHistory` (`recruitmentController.js:5058`, `recruitmentDAL.js:9848`) | `SP_CandidateJoiningDateHistory` |
-| Save column order | `SetGridConfig` (`recruitmentController.js:2532`, `recruitmentDAL.js:6657`) | `SP_RRS_InsertGridConfig` |
-| Drawer — comment list | `GetCandidateComments` (`recruitmentController.js:979`, `recruitmentDAL.js:2996`) | `Sp_RRS_GetCandidateComment` |
-| Drawer — add comment | `InsertCandidateComments` (`recruitmentController.js:988`, `recruitmentDAL.js:3021`) | `Sp_RRS_InsertCandidateComment` |
+| Pipeline dropdown | `UpdatePipelineStatus` (`recruitmentController.js:5029`, `recruitmentDAL.js:9781`) | `Sp_Update_ManualStatus` |
+| Expected or actual joining date | `UpdateJoiningDate` (`recruitmentController.js:5040`, `recruitmentDAL.js:9799`) | `Sp_UpdateCandidateField` (EDOJ also `Sp_RRS_InsertCandidateComment`) |
+| History badge on expected joining date | `GetCandidateHistory` (`recruitmentController.js:5060`, `recruitmentDAL.js:9852`) | `SP_CandidateJoiningDateHistory` |
+| Save column order | `SetGridConfig` (`recruitmentController.js:2534`, `recruitmentDAL.js:6657`) | `SP_RRS_InsertGridConfig` |
+| Drawer — comment list | `GetCandidateComments` (`recruitmentController.js:981`, `recruitmentDAL.js:2996`) | `Sp_RRS_GetCandidateComment` |
+| Drawer — add comment | `InsertCandidateComments` (`recruitmentController.js:990`, `recruitmentDAL.js:3021`) | `Sp_RRS_InsertCandidateComment` |
 
-There is **no BLL layer** on the Node path. The WebForms code-behind does not make data-access calls. `GET_CANDIDATE_DASHBOARD_LIST` / `GetCandidateDashboard` / `Sp_RRS_GetCandidateDashboard` remains on the Node and .NET DALs and is not called from `candidate-dashboard.js`. `GetCandidateDetailsNew` (`/recruitment/GetCandidateDetailsNew`) runs the same procedure but is unused by this page.
+There is **no BLL layer** on the Node path. The WebForms code-behind does not make data-access calls; its grid goes through `CandidateBLL.GetCandidateDetails` (`CandidateBLL.cs:45`) into `CandidateDAL.GetCandidateDetails` (`CandidateDAL.cs:68`). `GET_CANDIDATE_DASHBOARD_LIST` / `GetCandidateDashboard` / `Sp_RRS_GetCandidateDashboard` remains on the Node and .NET DALs and is not called from `candidate-dashboard.js`. `GetCandidateDetailsNew` (`/recruitment/GetCandidateDetailsNew`) runs the same procedure but is unused by this page.
 
 ## API endpoints
 
 | Verb | Route | Parameters | Purpose | Source |
 |---|---|---|---|---|
-| `GET` | `/recruitment/GetChangeDateReason` | query `employerId` (int, required) | EDOJ reason dropdown (`label` / `isShowComment`) | `RecruitmentRoutes.js:357`, `recruitmentController.js:5048` |
-| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId` (int, required), `EmployeeAccessPermissionID` (this page `null`), `employeeId` | Business-unit ids whose CTC this user may see | `DashBoardRoutes.js:260`, `dashboardController.js:2883` |
-| `GET` | `/recruitment/getGridConfig` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `gridId` (this page `CandidateDashboard_Grid`) | Saved `GridFormat` column order | `RecruitmentRoutes.js:214`, `recruitmentController.js:2523` |
-| `GET` | `/recruitment/getRRSIdsInProcess` | query `employerId` (int, required) | In-process RRS dropdown | `RecruitmentRoutes.js:312`, `recruitmentController.js:3567` |
-| `GET` | `/recruitment/GetCustomerManualApprovalSettings` | query `employerId` (int, required) | `IsManualApproval` for the RRS overlay | `RecruitmentRoutes.js:278`, `recruitmentController.js:3184` |
-| `GET` | `/recruitment/getRecruitersList` | query `employerid` (int, required), `isactive` (this page `true`), `employeeId` (optional in signature; this page omits it) | Recruiter multi-select and `isRecruiter` | `RecruitmentRoutes.js:72`, `recruitmentController.js:803` |
-| `GET` | `/recruitment/getEmployeeListAsRoleType` | query `employerId` (int, required), `roleType` (this page `recruitmentadmin`) | Detect recruitment-admin edit rights | `RecruitmentRoutes.js:352`, `recruitmentController.js:3882` |
-| `GET` | `/recruitment/getCandidateStatusFromMaster` | query `employerId` (int, required), `dashboard` (this page `Candidate`) | Status multi-select (`Type = 'Status'`) | `RecruitmentRoutes.js:230`, `recruitmentController.js:2667` |
-| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (`getEmployerIds` uses `recruitmentDashboard_Grid`; picker remaps `candidateDashboard_Grid` to the same) | Organisations and saved selection for global-access users | `RecruitmentRoutes.js:22`, `recruitmentController.js:233` |
-| `GET` | `/recruitment/GetPipeplineStatus` | query `employerId` (int, required; parent org id when global access) | Manual pipeline-status options | `RecruitmentRoutes.js:354`, `recruitmentController.js:5017` |
-| `GET` | `/recruitment/getCandidateDetails` | query `employeeid`, `employerid`, `candidateStatus`, `multiOrg`, `recruiterIds`, `fromDate`, `toDate`, `EmployerIds`, `RRSId`, `JobLocationId` | Main grid. Procedure also returns EDOJ history counts as a second result set | `RecruitmentRoutes.js:80`, `recruitmentController.js:875` |
-| `POST` | `recruitment/insertMultiOrg` | body `employeeId`, `gridId`, `configType` (`employerDropdown`), `config` (comma-separated employer ids) | Persist the organisation picker. Live constant has no leading `/` | `RecruitmentRoutes.js:207`, `recruitmentController.js:2459` |
-| `GET` | `api/recruitment/encryptvalue` | query `value` (string, required; shortlist id) | Encrypt id for the CandidateDetails overlay. .NET Web API via `APIHelper.getNetApi`, not Node | `HRMS.WebAPI/Controllers/RecruitmentController.cs:550` |
-| `POST` | `/recruitment/UpdatePipelineStatus` | body `employerId`, `statusId`, `candidateMappingId` | Set `ManualStatusId` on the mapping | `RecruitmentRoutes.js:355`, `recruitmentController.js:5027` |
-| `POST` | `/recruitment/UpdateJoiningDate` | body `date`, `type` (`ExpectedJoiningDate` or `ActualDoj`), `candidateId`, `employeeId`, optional `comment`, optional `createdForPage` (EDOJ sends `Candidate Dashboard`) | Update expected or actual joining date | `RecruitmentRoutes.js:356`, `recruitmentController.js:5038` |
-| `GET` | `/recruitment/GetCandidateHistory` | query `candidateId` (int, required) | EDOJ history popup | `RecruitmentRoutes.js:358`, `recruitmentController.js:5058` |
-| `POST` | `/recruitment/setGridConfig` | body `EmployerId`, `EmployeeId`, `PageName` (`CandidateDashboard_Grid`), `ConfigType` (`GridFormat`), `Config` (column id array) | Persist column order | `RecruitmentRoutes.js:215`, `recruitmentController.js:2532` |
-| `GET` | `/recruitment/getCandidateComments` | query `shortlistid`, `employerid`, `candidateId`, `SourceId` (this page null) | Drawer comment list | `RecruitmentRoutes.js:89`, `recruitmentController.js:979` |
-| `POST` | `/recruitment/insertCandidateComments` | body `candidateid`, `shortlistid`, `SourceId`, `comment`, `createdBy`, `createdForPage` (this page `Candidate Dashboard`), `employerId` | Insert a drawer comment | `RecruitmentRoutes.js:90`, `recruitmentController.js:988` |
+| `GET` | `/recruitment/GetChangeDateReason` | query `employerId` (int, required) | EDOJ reason dropdown (`label` / `isShowComment`) | `RecruitmentRoutes.js:357`, `recruitmentController.js:5050` |
+| `GET` | `/dashBoard/GetCTCAccessEmployeeData` | query `employerId` (int, required), `EmployeeAccessPermissionID` (this page `null`), `employeeId` | Business-unit ids whose CTC this user may see | `DashBoardRoutes.js:274`, `dashboardController.js:3016` |
+| `GET` | `/recruitment/getGridConfig` | query `employerId`, `employeeId` (sent; live controller uses `req.EID`), `gridId` (this page `CandidateDashboard_Grid`) | Saved `GridFormat` column order | `RecruitmentRoutes.js:214`, `recruitmentController.js:2525` |
+| `GET` | `/recruitment/getRRSIdsInProcess` | query `employerId` (int, required) | In-process RRS dropdown | `RecruitmentRoutes.js:312`, `recruitmentController.js:3569` |
+| `GET` | `/recruitment/GetCustomerManualApprovalSettings` | query `employerId` (int, required) | `IsManualApproval` for the RRS overlay | `RecruitmentRoutes.js:278`, `recruitmentController.js:3186` |
+| `GET` | `/recruitment/getRecruitersList` | query `employerid` (int, required), `isactive` (this page `true`), `employeeId` (optional in signature; this page omits it) | Recruiter multi-select and `isRecruiter` | `RecruitmentRoutes.js:72`, `recruitmentController.js:805` |
+| `GET` | `/recruitment/getEmployeeListAsRoleType` | query `employerId` (int, required), `roleType` (this page `recruitmentadmin`) | Detect recruitment-admin edit rights | `RecruitmentRoutes.js:352`, `recruitmentController.js:3884` |
+| `GET` | `/recruitment/getCandidateStatusFromMaster` | query `employerId` (int, required), `dashboard` (this page `Candidate`) | Status multi-select (`Type = 'Status'`) | `RecruitmentRoutes.js:230`, `recruitmentController.js:2669` |
+| `GET` | `/recruitment/getOrganizationList` | query `employeeId` (sent by caller; live controller uses `req.EID`), `gridId` (`getEmployerIds` uses `recruitmentDashboard_Grid`; picker remaps `candidateDashboard_Grid` to the same) | Organisations and saved selection for global-access users | `RecruitmentRoutes.js:22`, `recruitmentController.js:235` |
+| `GET` | `/recruitment/GetPipeplineStatus` | query `employerId` (int, required; parent org id when global access) | Manual pipeline-status options | `RecruitmentRoutes.js:354`, `recruitmentController.js:5019` |
+| `GET` | `/recruitment/getCandidateDetails` | query `employeeid`, `employerid`, `candidateStatus`, `multiOrg`, `recruiterIds`, `fromDate`, `toDate`, `EmployerIds`, `RRSId`, `JobLocationId` | Main grid. Procedure also returns EDOJ history counts as a second result set | `RecruitmentRoutes.js:80`, `recruitmentController.js:877` |
+| `POST` | `recruitment/insertMultiOrg` | body `employeeId`, `gridId`, `configType` (`employerDropdown`), `config` (comma-separated employer ids) | Persist the organisation picker. Live constant has no leading `/` | `RecruitmentRoutes.js:207`, `recruitmentController.js:2461` |
+| `GET` | `api/recruitment/encryptvalue` | query `value` (string, required; shortlist id) | Encrypt id for the CandidateDetails overlay. .NET Web API via `APIHelper.getNetApi`, not Node | `HRMS.WebAPI/Controllers/RecruitmentController.cs:549` |
+| `POST` | `/recruitment/UpdatePipelineStatus` | body `employerId`, `statusId`, `candidateMappingId` | Set `ManualStatusId` on the mapping | `RecruitmentRoutes.js:355`, `recruitmentController.js:5029` |
+| `POST` | `/recruitment/UpdateJoiningDate` | body `date`, `type` (`ExpectedJoiningDate` or `ActualDoj`), `candidateId`, `employeeId`, optional `comment`, optional `createdForPage` (EDOJ sends `Candidate Dashboard`) | Update expected or actual joining date | `RecruitmentRoutes.js:356`, `recruitmentController.js:5040` |
+| `GET` | `/recruitment/GetCandidateHistory` | query `candidateId` (int, required) | EDOJ history popup | `RecruitmentRoutes.js:358`, `recruitmentController.js:5060` |
+| `POST` | `/recruitment/setGridConfig` | body `EmployerId`, `EmployeeId`, `PageName` (`CandidateDashboard_Grid`), `ConfigType` (`GridFormat`), `Config` (column id array) | Persist column order | `RecruitmentRoutes.js:215`, `recruitmentController.js:2534` |
+| `GET` | `/recruitment/getCandidateComments` | query `shortlistid`, `employerid`, `candidateId`, `SourceId` (this page null) | Drawer comment list | `RecruitmentRoutes.js:89`, `recruitmentController.js:981` |
+| `POST` | `/recruitment/insertCandidateComments` | body `candidateid`, `shortlistid`, `SourceId`, `comment`, `createdBy`, `createdForPage` (this page `Candidate Dashboard`), `employerId` (each field wrapped as `{ value }` by `RightPanel`) | Insert a drawer comment | `RecruitmentRoutes.js:90`, `recruitmentController.js:990` |
 
 This feature has Node recruitment routes, one dashboard CTC GET, and one .NET encrypt GET. There are no PageMethods on the React shell.
 
 ## Stored procedures & tables involved
 
-> Live dashboard rows are in core **`HRMS`**. `SP_RRS_GetCandidateDashboardNEW` reads `TRRSCandidateMapping` / `TRRSShortListCandidate` / `TRRSCandidate`. The older `Sp_RRS_GetCandidateDashboard` is the WebForms / unused Node `getCandidateDashboard` path. `Sp_RRS_GetCandidateDashboardSSP` is the SSP sibling. Table meanings reuse `llm-wiki/reference/tables/hrms.md` where a row exists.
+> Live dashboard rows are in core **`HRMS`**. `SP_RRS_GetCandidateDashboardNEW` reads `TRRSCandidateMapping` / `TRRSShortListCandidate` / `TRRSCandidate`. The older `Sp_RRS_GetCandidateDashboard` is the WebForms / unused Node `getCandidateDashboard` path. `Sp_RRS_GetCandidateDashboardSSP` is the SSP sibling and has no script in this `HRMS-DATABASE` checkout. Table meanings reuse `llm-wiki/reference/tables/hrms.md` where a row exists. That wiki was read from the Backstage mirror; this TDG HRMS DB checkout has no `llm-wiki/` tree.
 
 | Object | File path | Purpose | llm-wiki |
 |---|---|---|---|
@@ -247,21 +246,21 @@ This feature has Node recruitment routes, one dashboard CTC GET, and one .NET en
 | `SP_RRS_GetCandidateStatusFromMaster` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetCandidateStatusFromMaster.sql` | Status dropdown for `dashboard = Candidate` | — |
 | `SP_RRS_GetInprocessRRS` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetInprocessRRS.sql` | In-process RRS list for the session employer | — |
 | `Sp_GetRecruiterMstr` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetRecruiterMstr.sql` | Recruiter list | — |
-| `SP_GetEmployeeListAsRoleType` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | Employees in role `recruitmentadmin` | — |
+| `SP_GetEmployeeListAsRoleType` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_GetEmployeeListAsRoleType.sql` | Employees in role `recruitmentadmin` | — |
 | `SP_AdminRM_GetGlobalAccessEmployerList` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_AdminRM_GetGlobalAccessEmployerList.sql` | Org list and saved selection | — |
 | `Sp_RRS_InsertMultiOrg` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_InsertMultiOrg.sql` | Upsert `TRRS_GRID_CONFIG` | — |
 | `SP_RRS_GetGridConfig` / `SP_RRS_InsertGridConfig` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | Column-order read / write | — |
-| `USP_GetCustomerManualApprovalSettings` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | Manual-approval flag | — |
-| `USP_EmployeeAccessPermission_List` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | CTC-access unit ids | — |
-| `Sp_RRS_GetRecruitmentPermissions` | called from the grid procedure | BU-scoped claim filter | — |
+| `USP_GetCustomerManualApprovalSettings` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_GetCustomerManualApprovalSettings.sql` | Manual-approval flag | — |
+| `USP_EmployeeAccessPermission_List` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_EmployeeAccessPermission_List.sql` | CTC-access unit ids | — |
+| `Sp_RRS_GetRecruitmentPermissions` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetRecruitmentPermissions.sql` | BU-scoped claim filter called from the grid procedure | — |
 | `Sp_RRS_GetCandidateComment` / `Sp_RRS_InsertCandidateComment` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | Drawer comments | — |
 | `Sp_RRS_GetCandidateDashboard` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_RRS_GetCandidateDashboard.sql` | WebForms / unused Node `getCandidateDashboard` | — |
-| `Sp_RRS_GetCandidateDashboardSSP` | called from `GetCandidateDetailsSSP` | SSP sibling only | — |
+| `Sp_RRS_GetCandidateDashboardSSP` | called from `GetCandidateDetailsSSP` (`recruitmentDAL.js:6202`); no `.sql` in this checkout | SSP sibling only | — |
 | `Sp_GetRrsCandidateDashboard` / `Sp_RRS_GetMgrCandidateDashboard` / `Sp_GetRrsMgrCandidateDashboard` | `HRMS-DATABASE/HRMS/STOREPROCEDURE/` | On disk; no SourceCode caller found from this page | — |
 
 ## Table relationships
 
-The project does not have a candidate-dashboard ER diagram to reuse, so this diagram is derived from `llm-wiki/reference/tables/hrms.md` plus the procedure-level table usage above. Where the catalog or DDL does not declare a foreign key, the relationship is labelled as such instead of being invented.
+The project does not have a candidate-dashboard ER diagram to reuse, so this diagram is derived from `llm-wiki/reference/tables/hrms.md` plus the procedure-level table usage above. Where the catalog or DDL does not declare a foreign key, the relationship is labelled as such instead of being invented. Declared FKs checked in DDL are `FK_TRRSCandidate_rrsid` and `FK_TRRSCandidateInterview_Candidateid`.
 
 ```mermaid
 erDiagram
@@ -284,11 +283,12 @@ erDiagram
 
 ## Known gaps
 
-- There is **no** recruitment-specific canonical domain page in `llm-wiki/domain/`, and SourceCode `docs/SystemModels/SystemModel-2` has no Candidate Dashboard workflow page in this checkout. Behaviour above is from SourceCode + procedure scripts. `llm-wiki/domain/employee-lifecycle.md` only names recruitment as the candidate stage before employment.
-- Live `TMenuDetails.NavigateURL` for menu `74` was not read from DEV. Shared constants already point at `CandidateDashboard_New.aspx`. The WebForms `CandidateDashboard.aspx` is still compiled.
-- `GetCandidateDetails` (`recruitmentDAL.js`) returns only `data.recordset` (first result set as an array). The SPA reads `result.recordsets[0]` (grid) and `result.recordsets[1]` (EDOJ history counts). Sibling `GetCandidateDetailsNew` returns the full mssql result and is not the URL this page calls. The controller CTC-formatting loop also walks `data` as an array of rows, so it does not see a `recordsets` payload.
-- `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment`. `RecruitmentRoutes_V2.js` / `RecruitmentRoutes_V3.js` exist on disk and are not mounted. Duplicate keys in `apiURLConstants.js` leave the trailing `/recruitment/...` constants as the live SPA values.
-- Organisation picker for this page **saves and reads** `TRRS_GRID_CONFIG` under grid id `recruitmentDashboard_Grid` (the dropdown remaps `candidateDashboard_Grid`). `SP_RRS_GetCandidateDashboardNEW` would fall back to `candidateDashboard_Grid` only when `EmployerIds` is null; the live page always passes `EmployerIds`. Column-order config uses a different id, `CandidateDashboard_Grid`.
+- There is **no** recruitment-specific canonical domain page in `llm-wiki/domain/`, and SourceCode `docs/SystemModels/SystemModel-2` is not present in this checkout. Behaviour above is from SourceCode + procedure scripts. `llm-wiki/domain/employee-lifecycle.md` only names recruitment as the candidate stage before employment. The DB repo has no `llm-wiki/` folder; citations were read from the Backstage mirror.
+- Live `TMenuDetails.NavigateURL` for menu `74` was not read from a database. Shared constants and `routeConstants.js` already point at `CandidateDashboard_New.aspx`. The menu parent `69` is from the DML XML snapshot, not a live row. The WebForms `CandidateDashboard.aspx` is still compiled.
+- `GetCandidateDetails` (`recruitmentDAL.js:2655`) returns only `data.recordset` (first result set as an array). The SPA reads `result.recordsets[0]` (grid) and `result.recordsets[1]` (EDOJ history counts) in `candidate-dashboard.js`. Sibling `GetCandidateDetailsNew` returns the full mssql result and is not the URL this page calls. The controller CTC-formatting loop also walks `data` as an array of rows, so it does not see a `recordsets` payload.
+- `Sp_UpdateCandidateField` raises `Candidateid not found` at severity 10 and returns. The SPA error toast runs only when `UpdateJoiningDate` rejects. A severity-10 error may still resolve the HTTP call.
+- `routeIndex.js` mounts only `RecruitmentRoutes.js` at `/recruitment`. `RecruitmentRoutes_V2.js` / `RecruitmentRoutes_V3.js` exist on disk and are not mounted. Duplicate keys in `apiURLConstants.js` leave the trailing `/recruitment/...` constants as the live SPA values. Pipeline, joining-date, and history keys are defined again near the end of that object (`apiURLConstants.js:1049`) with the same `/recruitment/...` paths.
+- Organisation picker for this page **saves and reads** `TRRS_GRID_CONFIG` under grid id `recruitmentDashboard_Grid` (the dropdown remaps `candidateDashboard_Grid`, and `getEmployerIds` asks for `recruitmentDashboard_Grid` directly). `SP_RRS_GetCandidateDashboardNEW` reads `candidateDashboard_Grid` only when `@IsStatusCount` is not 1 and then only uses that config when `@EmployerIds` is null. The live DAL substitutes the session employer id when `EmployerIds` is empty, so that fallback is not the path this page takes. Column-order config uses a different id, `CandidateDashboard_Grid`.
 - `INSERT_MULTIORG` in the live constants block is `recruitment/insertMultiOrg` (no leading `/`). Other live keys keep the leading slash.
 - `GetGridConfig` ignores the SPA's `employeeId` query and uses `req.EID`. `GetOrganizationList` does the same.
 - `GetRecruitersList` accepts `isactive` and `employeeId` in the controller signature, but the DAL only binds `@employerid` before executing `Sp_GetRecruiterMstr`.
@@ -296,14 +296,15 @@ erDiagram
 - `onChangeActualJoiningDate` posts `UpdateJoiningDate` without `comment` or `createdForPage`. `Sp_UpdateCandidateField` for `Doj` does not write `TRRSCandidateHistory`.
 - `UpdatePipelineStatus` has no success or failure toast; the dropdown updates local state immediately.
 - `GetHasAccessToCandidateDashboard` / `SP_RRS_GetHasMenuAccessByUser` is called from View RRS, not from this page.
-- `GET_CANDIDATE_DASHBOARD_LIST` (`/recruitment/getCandidateDashboard` → `Sp_RRS_GetCandidateDashboard`) is unused by this React page. `Sp_GetRrsCandidateDashboard`, `Sp_RRS_GetMgrCandidateDashboard`, and `Sp_GetRrsMgrCandidateDashboard` are on disk with no caller from this page.
-- Shared `RightPanel` can call further recruitment endpoints (attachments, images, milestones, offer letters). This page mounts it with both `ShortListId` and `CandidateId` set.
+- `GET_CANDIDATE_DASHBOARD_LIST` (`/recruitment/getCandidateDashboard` → `Sp_RRS_GetCandidateDashboard`) is unused by this React page. `Sp_GetRrsCandidateDashboard`, `Sp_RRS_GetMgrCandidateDashboard`, and `Sp_GetRrsMgrCandidateDashboard` are on disk with no caller from this page. `Sp_RRS_GetCandidateDashboardSSP` is called from the SSP DAL and has no script file in `HRMS-DATABASE`.
+- Shared `RightPanel` can call further recruitment endpoints (attachments, images, milestones, offer letters). This page mounts it with both `ShortListId` and `CandidateId` set. An older drawer block in the same component passes `CandidateId={null}` and is commented out.
 - `TRRSCandidateHistory`, `TRRSChangeDateReason`, and `TCTC` are used by the live procedures and are not catalogued in `llm-wiki/reference/tables/hrms.md`.
 - The ASPX `Inherits` attribute says `CandidateForShortlisting_New` while the code-behind class is `CandidateDashboard_New`.
+- `HRM/PreOnBoarding/CandidateDashBoard.aspx` shares the name and only copies query-string values (`erx`, `aty`, `cst`) into the page. It is not the Recruitment menu item.
 
 ## Reference
 
-Confidence is **medium**: the live React page was traced to v1 DAL `file:line` and named procedures, plus the .NET encrypt call. Declared FKs come from table DDL (`FK_TRRSCandidate_rrsid`, `FK_TRRSCandidateInterview_Candidateid`). There is no domain `erDiagram` to reuse. Confidence is not high because live menu NavigateURL was not queried, the WebForms and SSP siblings are still present, and the grid API's `recordset` vs `recordsets` shape does not match the SPA.
+Confidence is **medium**: the live React page was traced to v1 DAL `file:line` and named procedures, plus the .NET encrypt call. Declared FKs come from table DDL (`FK_TRRSCandidate_rrsid`, `FK_TRRSCandidateInterview_Candidateid`). There is no domain `erDiagram` to reuse. Confidence is not high because live menu NavigateURL was not queried, the WebForms and SSP siblings are still present, the SSP procedure script is missing from this database checkout, and the grid API's `recordset` vs `recordsets` shape does not match the SPA.
 
 ### SourceCode
 
@@ -319,8 +320,9 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/SharedComponent/UI/OrganizationMultiSelectDropDown/organizationMultiSelectDropDown.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/SharedComponent/UI/Grid/grid.js`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/Areas/RightPanel.js`
-- `HRMS.Web/HRMS.Web/HRM/Recruitment/CandidateDashboard.aspx`
+- `HRMS.Web/HRMS.Web/HRM/Recruitment/CandidateDashboard.aspx.cs`
 - `HRMS.Web/HRMS.Web/HRM/Recruitment_React/SSPCandidateDashboard.aspx`
+- `HRMS.Web/HRMS.Web/HRM/PreOnBoarding/CandidateDashBoard.aspx.cs`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/routeIndex.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/RecruitmentRoutes.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Routes/DashBoardRoutes.js`
@@ -329,16 +331,20 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/recruitmentDAL.js`
 - `HRMS.CoreAPI/HRMS.Core.WebAPI.Node/Core/DataAccessLayer/dashBoardDAL.js`
 - `HRMS.Shared/HRMS.WebAPI/Controllers/RecruitmentController.cs`
+- `HRMS.Shared/HRMS.BusinessLayer/Recruitment/CandidateBLL.cs`
 - `HRMS.Shared/HRMS.DataAccessLayer/Recruitment/CandidateDAL.cs`
+- `HRMS.Shared/HRMS.DataContract/Common/Constants.cs`
+- `HRMS.Shared/HRMS.DataContract/Common/Enums.cs`
 
 ### TDG HRMS DB
 
-- `llm-wiki/reference/tables/hrms.md`
-- `llm-wiki/domain/employee-lifecycle.md`
+- `llm-wiki/reference/tables/hrms.md` (Backstage mirror; not present under the DB repo root)
+- `llm-wiki/domain/employee-lifecycle.md` (same mirror)
 - `HRMS-DATABASE/HRMS/TABLES/TRRSCandidate.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TRRSCandidateMapping.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TRRSShortListCandidate.sql`
 - `HRMS-DATABASE/HRMS/TABLES/TRRSManualStatus.sql`
+- `HRMS-DATABASE/HRMS/TABLES/TRRSCandidateInterview.sql`
 - `HRMS-DATABASE/HRMS/DDL/100339/1-CreateTable.sql`
 - `HRMS-DATABASE/HRMS/DDL/100339/TRRSChangeDateReason.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetCandidateDashboardNEW.sql`
@@ -350,4 +356,4 @@ Confidence is **medium**: the live React page was traced to v1 DAL `file:line` a
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/Sp_GetActiveTRRSManualStatus.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetCandidateStatusFromMaster.sql`
 - `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_RRS_GetInprocessRRS.sql`
-- `HRMS-DATABASE/HRMS/DML/DML TMenuDetails Notifications under Recruitment.sql`
+- `HRMS-DATABASE/HRMS/DML/Tmenudetails DML.sql`

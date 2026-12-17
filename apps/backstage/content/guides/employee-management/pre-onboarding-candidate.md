@@ -1,6 +1,6 @@
 ---
 confidence: high
-last-analyzed: 2026-11-09
+last-analyzed: 2026-12-16
 menu: Employee Management
 submenu: Pre-Onboarding Candidate
 ---
@@ -89,17 +89,19 @@ Save-only (no initiate) stops after `SP_InsertUpdatePOBCandidateInfo`. Close and
 
 ## Entry points
 
-`PreOnboardCandidate.aspx` is a host. It stamps session user values into hidden fields, loads `BuildJS/preonboarding.min.js`, and leaves `div#root`. `Areas/routes.js` matches `/HRM/PreOnBoarding/PreOnboardCandidate.aspx` and renders `PreOnboard.js`. Code-behind only logs activity (`ActivityDescription.PreOnboardCandidate`) and fills the hidden fields; it does not post back business data.
+`PreOnboardCandidate.aspx` is a host. It stamps session user values into hidden fields, loads `BuildJS/preonboarding.min.js`, and leaves `div#root`. `Areas/routes.js` matches `/HRM/PreOnBoarding/PreOnboardCandidate.aspx` and renders `PreOnboard.js`. Code-behind (`PreOnboardCandidate.aspx.cs:22-37`) logs `ActivityDescription.PreOnboardCandidate` and fills the hidden fields; `:46-67` copies the session JWT into `localStorage`. It does not post back business data.
 
 | UI page | Purpose |
 |---|---|
-| `HRM/PreOnBoarding/PreOnboardCandidate.aspx` | Host for the React screen |
-| `Areas/PreOnboard/Containers/PreOnboard.js` | Organisation picker and five tabs |
+| `HRM/PreOnBoarding/PreOnboardCandidate.aspx` | Host for the React screen (menu node value `146`) |
+| `Areas/PreOnboard/Containers/PreOnboard.js` | Organisation picker and five tabs (`:114-192`) |
 | `Areas/PreOnboard/Components/Notification.js` | Pending RRS and in-flight POB lists |
 | `Areas/PreOnboard/Components/Initiation.js` | Save, initiate, resend, close |
 | `Areas/PreOnboard/Components/Review.js` | Review grid, status, expected DOJ |
 | `Areas/PreOnboard/Components/CandidateEmailCommunication.js` | Ad-hoc candidate email |
 | `Areas/PreOnboard/Components/CandidateReport.js` | Filtered report grid |
+
+Live URL constants are the **unversioned** `/preonboarding/...` block in `Common/apiURLConstants.js:145-282`. The `/V2/preonboarding` block is commented out. `routeIndex.js:51` mounts only `PreOnBoardingRoutes.js` (V1).
 
 ## Code → database call chain
 
@@ -110,7 +112,7 @@ Exported URL constants are the unversioned `/preonboarding/...` paths. `routeInd
 | Organisation picker | `populateOrganization` (`PreOnboard.js:39`) → `GetEmployerList` (`preOnBoardingController.js:429`) → `preOnBoardingDAL.js:717` | `SP_GetEmployerList` |
 | Notification RRS list | `populateRRSCandidateList` (`Notification.js:62`) → `GetAllRRSCandidateList` (`preOnBoardingController.js:700`) → `preOnBoardingDAL.js:1345` | `SP_GET_AllApprovedRRSCandidateList` |
 | Notification POB list | `populatePOBCandidateList` (`Notification.js:100`) → `GetAllPOBCandidateList` (`preOnBoardingController.js:709`) → `preOnBoardingDAL.js:1360` | `SP_GET_GetAllPOBCandidateList` |
-| Notification history | `Notification.js:212` → `GetPOBCandidateHistory` (`preOnBoardingController.js:1027`) → `preOnBoardingDAL.js:1678` | `SP_GetPOBCandidateHistory` |
+| Notification history | `Notification.js:212` → `GetPOBCandidateHistory` (`preOnBoardingController.js:1026`) → `preOnBoardingDAL.js:1678` | `SP_GetPOBCandidateHistory` |
 | Initiation business units | `Initiation.js:274` → `GetBusinessUnitsForInitiation` (`preOnBoardingController.js:688`) → `preOnBoardingDAL.js:1331` | `SP_POB_GetBusinessUnitsForInitiation` |
 | Initiation candidate list | `Initiation.js:346` → `GetPOBCandidateList` (`preOnBoardingController.js:622`) → `preOnBoardingDAL.js:1227` | `SP_GET_POBCandidateList` |
 | Template list | `Initiation.js:359` / `CandidateReport.js:134` → `GetPOBAllTemplate` (`preOnBoardingController.js:578`) → `preOnBoardingDAL.js:1130` | `SP_GetAllTemplates` |
@@ -119,20 +121,20 @@ Exported URL constants are the unversioned `/preonboarding/...` paths. `routeInd
 | Saved / initiated list | `Initiation.js:426` → `GetPOBCandidateInfo` (`preOnBoardingController.js:676`) → `preOnBoardingDAL.js:1315` | `SP_GetPOBCandidateInfo` |
 | Save / soft-delete initiation | `insertUpdateCandidate` (`Initiation.js:702`) → `InsertUpdatePOBCandidateInitiation` (`preOnBoardingController.js:658`) → `preOnBoardingDAL.js:1277` | `SP_InsertUpdatePOBCandidateInfo` |
 | Initiate / resend login | `initiatePOBCandidate` (`Initiation.js:764`) → `InsUpdatePOBCandidateLogin` (`preOnBoardingController.js:316`) → `preOnBoardingDAL.js:475` | `SP_InsUpdatePOBCandidateLogin` |
-| Close candidate | `closePOBCandidate` (`Initiation.js:795`) → `UpdatePOBCandidateStatus` (`preOnBoardingController.js:798`) → `preOnBoardingDAL.js:1549` | `SP_UpdatePOBCandidateStatus` |
-| Expected-DOJ history | `Initiation.js:999` / `Review.js:574` → `getPOBCandidateHistroyList` (`preOnBoardingController.js:1816`) → `preOnBoardingDAL.js:2989` | `USP_Candidate_ExpectedDOJ_History_List` |
-| Email list (side panel) | `Initiation.js:1068` / `Review.js:1198` → `GetEmailCommunicationList` (`preOnBoardingController.js:1891`) → `preOnBoardingDAL.js:3053` | `USP_EmailCommunication_List` |
-| Review grid | `Review.js:134` → `GetPOBReviewCandidateList` (`preOnBoardingController.js:819`) → `preOnBoardingDAL.js:1608` | `SP_GetPOBReviewCandidateList` |
+| Close candidate | `closePOBCandidate` (`Initiation.js:795`) → `UpdatePOBCandidateStatus` (`preOnBoardingController.js:797`) → `preOnBoardingDAL.js:1549` | `SP_UpdatePOBCandidateStatus` |
+| Expected-DOJ history | `Initiation.js:999` / `Review.js:574` → `getPOBCandidateHistroyList` (`preOnBoardingController.js:1832`) → `preOnBoardingDAL.js:2989` | `USP_Candidate_ExpectedDOJ_History_List` |
+| Email list (side panel) | `Initiation.js:1068` / `Review.js:1198` → `GetEmailCommunicationList` (`preOnBoardingController.js:1907`) → `preOnBoardingDAL.js:3053` | `USP_EmailCommunication_List` |
+| Review grid | `Review.js:134` → `GetPOBReviewCandidateList` (`preOnBoardingController.js:818`) → `preOnBoardingDAL.js:1608` | `SP_GetPOBReviewCandidateList` |
 | Open template | `Review.js:258` → `GetViewTemplateDetails` (`preOnBoardingController.js:600`) → `preOnBoardingDAL.js:1211` and `1810` | `SP_GetTemplateDetailsByID`, `SP_GetAllPOBTemplateForms` |
-| Custom field values | `Review.js:274` → `GetCustomValues` (`preOnBoardingController.js:1941`) → `preOnBoardingDAL.js:3146` | `SP_MyDetails_GetCustomFieldValue` |
-| Review status change | `Review.js:297` → `UpdatePOBCandidateStatus` (`preOnBoardingController.js:798`) → `preOnBoardingDAL.js:1549` | `SP_UpdatePOBCandidateStatus` |
-| Review expected DOJ | `Review.js:333` → `UpdatePOBCandidateExpectedDOJ` (`preOnBoardingController.js:1807`) → `preOnBoardingDAL.js:2960` | `USP_UpdatePOBCandidateExpectedDOJ` |
-| Email candidates | `CandidateEmailCommunication.js:119` → `GetCandidateList` (`preOnBoardingController.js:1900`) → `preOnBoardingDAL.js:3067` | `USP_Candidate_List` |
-| Email employees | `CandidateEmailCommunication.js:133` → `GetEmployeeList` (`preOnBoardingController.js:1825`) → `preOnBoardingDAL.js:3005` | `USP_Employees_List` |
-| Email history | `CandidateEmailCommunication.js:151` → `GetEmailCommunicationList` (`preOnBoardingController.js:1891`) → `preOnBoardingDAL.js:3053` | `USP_EmailCommunication_List` |
-| Email attachment upload | `CandidateEmailCommunication.js:318` → `UploadEmailAttachment` (`preOnBoardingController.js:1834`) | File store only — no stored procedure |
-| Email save / send | `CandidateEmailCommunication.js:416` → `InsertCandidateEmailCommunication` (`preOnBoardingController.js:1882`) → `preOnBoardingDAL.js:3018` | `USP_EmailCommunication_Save_Update` |
-| Report grid | `CandidateReport.js:170` → `GetPOBReviewCandidateReportList` (`preOnBoardingController.js:829`) → `preOnBoardingDAL.js:1621` | `SP_Employer_POBCandidate` |
+| Custom field values | `Review.js:274` → `GetCustomValues` (`preOnBoardingController.js:1957`) → `preOnBoardingDAL.js:3146` | `SP_MyDetails_GetCustomFieldValue` |
+| Review status change | `Review.js:297` → `UpdatePOBCandidateStatus` (`preOnBoardingController.js:797`) → `preOnBoardingDAL.js:1549` | `SP_UpdatePOBCandidateStatus` |
+| Review expected DOJ | `Review.js:333` → `UpdatePOBCandidateExpectedDOJ` (`preOnBoardingController.js:1823`) → `preOnBoardingDAL.js:2960` | `USP_UpdatePOBCandidateExpectedDOJ` |
+| Email candidates | `CandidateEmailCommunication.js:119` → `GetCandidateList` (`preOnBoardingController.js:1916`) → `preOnBoardingDAL.js:3067` | `USP_Candidate_List` |
+| Email employees | `CandidateEmailCommunication.js:133` → `GetEmployeeList` (`preOnBoardingController.js:1841`) → `preOnBoardingDAL.js:3005` | `USP_Employees_List` |
+| Email history | `CandidateEmailCommunication.js:151` → `GetEmailCommunicationList` (`preOnBoardingController.js:1907`) → `preOnBoardingDAL.js:3053` | `USP_EmailCommunication_List` |
+| Email attachment upload | `CandidateEmailCommunication.js:318` → `UploadEmailAttachment` (`preOnBoardingController.js:1850`) | File store only — no stored procedure |
+| Email save / send | `CandidateEmailCommunication.js:416` → `InsertCandidateEmailCommunication` (`preOnBoardingController.js:1898`) → `preOnBoardingDAL.js:3018` | `USP_EmailCommunication_Save_Update` |
+| Report grid | `CandidateReport.js:170` → `GetPOBReviewCandidateReportList` (`preOnBoardingController.js:828`) → `preOnBoardingDAL.js:1621` | `SP_Employer_POBCandidate` |
 
 `InsertUpdatePOBCandidateInitiation`, login, status, expected DOJ, and email save begin a SQL transaction in the DAL and commit after the procedure returns. RRS candidates under revise hiring are blocked in the controller before `SP_InsertUpdatePOBCandidateInfo`.
 
@@ -145,7 +147,7 @@ Most of these routes use `Authorize` in `PreOnBoardingRoutes.js`. `GetViewTempla
 | GET | `/api/preonboarding/GetEmployerList` | `employeeId` query (controller uses session `EID`) | Organisation dropdown | `PreOnBoardingRoutes.js:8`, `preOnBoardingController.js:429` |
 | GET | `/api/preonboarding/GetAllRRSCandidateList` | `Employerid` query | Notification RRS pending | `PreOnBoardingRoutes.js:24`, `preOnBoardingController.js:700` |
 | GET | `/api/preonboarding/GetAllPOBCandidateList` | `Employerid` query | Notification POB in-flight | `PreOnBoardingRoutes.js:27`, `preOnBoardingController.js:709` |
-| GET | `/api/preonboarding/GetPOBCandidateHistory` | `EmployerId`, `CandidateId` query | Status history popup | `PreOnBoardingRoutes.js:85`, `preOnBoardingController.js:1027` |
+| GET | `/api/preonboarding/GetPOBCandidateHistory` | `EmployerId`, `CandidateId` query | Status history popup | `PreOnBoardingRoutes.js:85`, `preOnBoardingController.js:1026` |
 | GET | `/api/preonboarding/GetBusinessUnitsForInitiation` | `EmployerId`, `EmployeeId` query | Business unit multi-select | `PreOnBoardingRoutes.js:26`, `preOnBoardingController.js:688` |
 | GET | `/api/preonboarding/GetPOBCandidateList` | `employerid`, `BusinessUnitIds` query | Initiation candidate picker | `PreOnBoardingRoutes.js:20`, `preOnBoardingController.js:622` |
 | GET | `/api/preonboarding/GetPOBAllTemplate` | `Employerid` query | Template dropdown | `PreOnBoardingRoutes.js:16`, `preOnBoardingController.js:578` |
@@ -154,18 +156,18 @@ Most of these routes use `Authorize` in `PreOnBoardingRoutes.js`. `GetViewTempla
 | GET | `/api/preonboarding/GetPOBCandidateInfo` | `Employerid`, `CandidateId` query | Saved / initiated rows | `PreOnBoardingRoutes.js:23`, `preOnBoardingController.js:676` |
 | POST | `/api/preonboarding/InsertUpdatePOBCandidateInitiation` | JSON initiation fields | Save or soft-delete | `PreOnBoardingRoutes.js:30`, `preOnBoardingController.js:658` |
 | POST | `/api/preonboarding/InsUpdatePOBCandidateLogin` | JSON login fields | Initiate / resend | `PreOnBoardingRoutes.js:31`, `preOnBoardingController.js:316` |
-| POST | `/api/preonboarding/UpdatePOBCandidateStatus` | JSON `EmployerId`, `EmployeeId`, `CandidateId`, `Comment`, `Status` | Close / approve / reject | `PreOnBoardingRoutes.js:32`, `preOnBoardingController.js:798` |
-| GET | `/api/preonboarding/getPOBCandidateHistroyList` | `POBCandidateID`, `EmployerID` query | Expected-DOJ history | `PreOnBoardingRoutes.js:146`, `preOnBoardingController.js:1816` |
-| GET | `/api/preonboarding/GetPOBReviewCandidateList` | `employerId` query | Review grid | `PreOnBoardingRoutes.js:28`, `preOnBoardingController.js:819` |
+| POST | `/api/preonboarding/UpdatePOBCandidateStatus` | JSON `EmployerId`, `EmployeeId`, `CandidateId`, `Comment`, `Status` | Close / approve / reject | `PreOnBoardingRoutes.js:32`, `preOnBoardingController.js:797` |
+| GET | `/api/preonboarding/getPOBCandidateHistroyList` | `POBCandidateID`, `EmployerID` query | Expected-DOJ history | `PreOnBoardingRoutes.js:146`, `preOnBoardingController.js:1832` |
+| GET | `/api/preonboarding/GetPOBReviewCandidateList` | `employerId` query | Review grid | `PreOnBoardingRoutes.js:28`, `preOnBoardingController.js:818` |
 | GET | `/api/preonboarding/GetViewTemplateDetails` | `employerid`, `Templateid` query | Template fields and forms | `PreOnBoardingRoutes.js:17`, `preOnBoardingController.js:600` |
-| GET | `/api/preonboarding/GetCustomValues` | `employerId` query | Custom field value list | `PreOnBoardingRoutes.js:157`, `preOnBoardingController.js:1941` |
-| POST | `/api/preonboarding/UpdatePOBCandidateExpectedDOJ` | JSON DOJ fields | Change expected joining date | `PreOnBoardingRoutes.js:145`, `preOnBoardingController.js:1807` |
-| GET | `/api/preonboarding/getCandidateList` | `employerId` query | Email candidate picker | `PreOnBoardingRoutes.js:152`, `preOnBoardingController.js:1900` |
-| GET | `/api/preonboarding/getEmployeeList` | `employerId` query | Email employee picker | `PreOnBoardingRoutes.js:148`, `preOnBoardingController.js:1825` |
-| GET | `/api/preonboarding/getEmailCommunicationList` | `employerId`, `candidateId` query | Email history | `PreOnBoardingRoutes.js:151`, `preOnBoardingController.js:1891` |
-| POST | `/api/preonboarding/uploadEmailAttachment` | multipart file | Store attachment bytes | `PreOnBoardingRoutes.js:149`, `preOnBoardingController.js:1834` |
-| POST | `/api/preonboarding/insertCandidateEmailComunication` | JSON email fields | Save / send email row | `PreOnBoardingRoutes.js:150`, `preOnBoardingController.js:1882` |
-| GET | `/api/preonboarding/GetPOBReviewCandidateReportList` | `employerId`, optional `fromDate`, `toDate`, `status` | Report grid | `PreOnBoardingRoutes.js:29`, `preOnBoardingController.js:829` |
+| GET | `/api/preonboarding/GetCustomValues` | `employerId` query | Custom field value list | `PreOnBoardingRoutes.js:157`, `preOnBoardingController.js:1957` |
+| POST | `/api/preonboarding/UpdatePOBCandidateExpectedDOJ` | JSON DOJ fields | Change expected joining date | `PreOnBoardingRoutes.js:145`, `preOnBoardingController.js:1823` |
+| GET | `/api/preonboarding/getCandidateList` | `employerId` query | Email candidate picker | `PreOnBoardingRoutes.js:152`, `preOnBoardingController.js:1916` |
+| GET | `/api/preonboarding/getEmployeeList` | `employerId` query | Email employee picker | `PreOnBoardingRoutes.js:148`, `preOnBoardingController.js:1841` |
+| GET | `/api/preonboarding/getEmailCommunicationList` | `employerId`, `candidateId` query | Email history | `PreOnBoardingRoutes.js:151`, `preOnBoardingController.js:1907` |
+| POST | `/api/preonboarding/uploadEmailAttachment` | multipart file | Store attachment bytes | `PreOnBoardingRoutes.js:149`, `preOnBoardingController.js:1850` |
+| POST | `/api/preonboarding/insertCandidateEmailComunication` | JSON email fields | Save / send email row | `PreOnBoardingRoutes.js:150`, `preOnBoardingController.js:1898` |
+| GET | `/api/preonboarding/GetPOBReviewCandidateReportList` | `employerId`, optional `fromDate`, `toDate`, `status` | Report grid | `PreOnBoardingRoutes.js:29`, `preOnBoardingController.js:828` |
 
 There is no WebForms postback for business data on this page.
 
@@ -197,10 +199,10 @@ Pages for these objects are under `/docs/database/hrms/`. Nested helpers used by
 | [`USP_Candidate_List`](/docs/database/hrms/USP_Candidate_List) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_Candidate_List.sql` | Email candidate picker |
 | [`USP_Employees_List`](/docs/database/hrms/USP_Employees_List) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_Employees_List.sql` | Email employee picker |
 | [`USP_EmailCommunication_List`](/docs/database/hrms/USP_EmailCommunication_List) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_EmailCommunication_List.sql` | Email history |
-| [`USP_EmailCommunication_Save_Update`](/docs/database/hrms/USP_EmailCommunication_Save_Update) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_EmailCommunication_Save_Update.sql` | Save email row |
+| [`USP_EmailCommunication_Save_Update`](/docs/database/hrms/USP_EmailCommunication_Save_Update) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/USP_EmailCommunication_Save_Update.sql` | Save email row (`TEmail` / `TEmailCommunication`) |
 | [`SP_Employer_POBCandidate`](/docs/database/hrms/SP_Employer_POBCandidate) | `HRMS-DATABASE/HRMS/STOREPROCEDURE/SP_Employer_POBCandidate.sql` | Report result sets |
 
-`POBCandidate`, `POBCandidateLogin`, `POBCandidateTemplate`, `POBCandidateHistory`, `POBTemplate`, `POBTemplateFields`, `POBTemplateForms`, and `POBCandidateAuthenticationType` are described in `llm-wiki/reference/tables/hrms.md`. Email tables used by `USP_EmailCommunication_*` and `POBCandidateDetailHistory` are not fully catalogued in that list.
+`POBCandidate`, `POBCandidateLogin`, `POBCandidateTemplate`, `POBCandidateHistory`, `POBTemplate`, `POBTemplateFields`, `POBTemplateForms`, and `POBCandidateAuthenticationType` are described in `llm-wiki/reference/tables/hrms.md`. Email tables used by `USP_EmailCommunication_*` and `POBCandidateDetailHistory` are not fully catalogued in that list. This HR page’s writes hit `POBCandidate`, `POBCandidateLogin`, `POBCandidateHistory`, `POBCandidateTemplate`, expected-DOJ history, and email tables; other `POBCandidate*` satellites are filled from the candidate portal.
 
 ## Table relationships
 
@@ -270,11 +272,11 @@ erDiagram
 
 - SystemModel-2 has no workflow page for this left-nav item; behaviour is taken from the live Web + Core API sources.
 - `GetEmployerList` is invoked with a query `employeeId` from the UI, but the controller executes with session `req.EID`.
-- Several email and history routes are registered without `Authorize` on `PreOnBoardingRoutes.js`.
+- Several email and history routes are registered without `Authorize` on `PreOnBoardingRoutes.js`. V2 route files would add `Authorize` on several of those, but V2 is not mounted (`routeIndex.js` only requires V1; UI `/V2/preonboarding` constants are commented out).
 - `uploadEmailAttachment` stores files only; attachment metadata lands later through `USP_EmailCommunication_Save_Update`.
-- Candidate portal (`CandidateDashBoard.aspx`) and admin configure (`ConfigureTemplate.aspx`) are sibling shells, not documented here.
-- `POBCandidateDetailHistory` and email communication tables are lightly covered in `llm-wiki/reference/tables/hrms.md` compared with core `POBCandidate*` tables.
-- V2 controllers/DAL (`preOnBoardingController_V2.js` / `preOnBoardingDAL_V2.js`) mirror many methods; this page’s live constants use the unversioned `/preonboarding` routes.
+- Candidate portal (`CandidateDashBoard.aspx`) and admin configure (`ConfigureTemplate.aspx`) are sibling shells in the same bundle, not documented here.
+- `POBCandidateDetailHistory`, custom-field tables, and email communication tables are lightly covered in `llm-wiki/reference/tables/hrms.md` compared with core `POBCandidate*` tables.
+- V2 controllers/DAL (`preOnBoardingController_V2.js` / `preOnBoardingDAL_V2.js`) mirror many methods and call the same SPs; this page’s live constants use the unversioned `/preonboarding` routes.
 
 ## Reference
 
