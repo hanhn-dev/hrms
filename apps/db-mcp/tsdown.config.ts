@@ -22,7 +22,11 @@ export default defineConfig({
   clean: true,
   deps: {
     onlyBundle: false,
-    alwaysBundle: ['@hrms/database-inspector', '@hrms/error-trace'],
+    alwaysBundle: [
+      '@hrms/database-inspector',
+      '@hrms/error-trace',
+      '@hrms/error-trace/server',
+    ],
     neverBundle: [
       'mssql',
       'mysql2',
