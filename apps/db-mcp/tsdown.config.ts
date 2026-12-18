@@ -15,6 +15,9 @@ export default defineConfig({
     '@hrms/error-trace': fileURLToPath(
       new URL('../../packages/error-trace/src/index.ts', import.meta.url),
     ),
+    '@hrms/error-trace/server': fileURLToPath(
+      new URL('../../packages/error-trace/src/server.ts', import.meta.url),
+    ),
   },
   clean: true,
   deps: {

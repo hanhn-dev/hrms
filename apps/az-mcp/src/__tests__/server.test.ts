@@ -388,6 +388,7 @@ describe('createServer', () => {
           'az_get_work_items',
           'az_get_work_item_comments',
           'az_get_work_item_image',
+          'az_get_work_item_attachment',
           'az_get_pull_request',
           'az_list_pull_request_threads',
           'az_list_pull_requests',
@@ -605,6 +606,40 @@ describe('createServer', () => {
     }
   });
 
+  it('serves arbitrary attachments as blob resources', async () => {
+    vi.mocked(getWorkItem).mockResolvedValue({
+      ...mockWorkItem,
+      attachments: [
+        {
+          id: 'doc-1',
+          name: 'notes.pdf',
+          url: 'https://dev.azure.com/example/notes.pdf',
+          comment: null,
+          contentType: 'application/pdf',
+          size: 4096,
+          isImage: false,
+          resourceUri: 'azdo://workitem/135898/attachments/doc-1',
+        },
+      ],
+    });
+    const session = await connectClientAndServer();
+
+    try {
+      const result = await session.client.readResource({
+        uri: 'azdo://workitem/135898/attachments/doc-1',
+      });
+
+      expect(result.contents).toHaveLength(1);
+      expect(result.contents[0]).toMatchObject({
+        uri: 'azdo://workitem/135898/attachments/doc-1',
+        mimeType: 'application/pdf',
+        blob: Buffer.from('image-bytes').toString('base64'),
+      });
+    } finally {
+      await session.close();
+    }
+  });
+
   // T024: az_get_work_item_hierarchy_context is registered with correct schema
   it('registers az_get_work_item_hierarchy_context with an id integer input schema', async () => {
     const session = await connectClientAndServer();
@@ -654,6 +689,7 @@ describe('createServer', () => {
       const tools = await session.client.listTools();
       const comments = tools.tools.find(({ name }) => name === 'az_get_work_item_comments');
       const image = tools.tools.find(({ name }) => name === 'az_get_work_item_image');
+      const attachment = tools.tools.find(({ name }) => name === 'az_get_work_item_attachment');
       const threads = tools.tools.find(({ name }) => name === 'az_list_pull_request_threads');
       const search = tools.tools.find(({ name }) => name === 'az_search_work_items');
       const specContext = tools.tools.find(({ name }) => name === 'az_get_work_item_spec_context');
@@ -668,6 +704,14 @@ describe('createServer', () => {
         required: expect.arrayContaining(['id']),
       });
       expect(image?.inputSchema).toMatchObject({
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          attachmentId: { type: 'string' },
+        },
+        required: expect.arrayContaining(['id', 'attachmentId']),
+      });
+      expect(attachment?.inputSchema).toMatchObject({
         type: 'object',
         properties: {
           id: { type: 'integer' },

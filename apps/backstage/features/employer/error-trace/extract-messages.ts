@@ -3,4 +3,4 @@ export {
   catalogEntryId,
   buildCatalogEntry,
   type MessageCandidate,
-} from "@hrms/error-trace";
+} from "@hrms/error-trace/server";

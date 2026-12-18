@@ -369,4 +369,9 @@ SELECT TOP 100 * FROM TEmployeeNominationCategory
 SELECT TOP 100 * FROM TEmployeeNomination
 
 
-sp_helptext SP_EMPMD_GetEmpNominationCategory 
+sp_helptext SP_EMPMD_GetEmpNominationCategory EmployerID
+
+SELECT TOP 100 * FROM TEmployeeDetail_Section_Category
+SELECT TOP 100 * FROM TEmployeeDetail_Category
+
+SELECT TOP 100 * FROM TFieldType_LookUp

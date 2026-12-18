@@ -147,9 +147,9 @@ describe('getWorkItem', () => {
     });
     expect(result.hints).toEqual([
       'Call az_get_work_item_image with id=1234 and attachmentId=image-1',
+      'Call az_get_work_item_attachment with id=1234 and attachmentId=doc-1',
       'Call az_get_work_item_hierarchy_context with id=1234',
       'Related work items: 3001; fetch with az_get_work_items',
-      'Non-image attachments (not fetchable via az_get_work_item_image): notes.pdf',
       'Parent work item is 1100',
     ]);
   });
@@ -227,7 +227,7 @@ describe('getWorkItem', () => {
         contentType: 'image/png',
         size: 2048,
         isImage: false,
-        resourceUri: null,
+        resourceUri: 'azdo://workitem/1234/attachments/doc-1',
       },
     ]);
     expect(mockClient.getAttachmentMetadata).toHaveBeenCalledTimes(2);
@@ -528,7 +528,7 @@ describe('getWorkItem', () => {
         contentType: 'application/pdf',
         size: 4096,
         isImage: false,
-        resourceUri: null,
+        resourceUri: 'azdo://workitem/1234/attachments/doc-2',
       },
     ]);
     expect(mockClient.getAttachmentMetadata).not.toHaveBeenCalled();

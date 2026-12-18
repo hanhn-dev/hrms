@@ -1,3 +1,8 @@
+/**
+ * Browser-safe entry. Do not re-export modules that import `node:fs` / `node:path`
+ * / `node:crypto` — Backstage client components import this barrel.
+ * Node-only APIs live in `./server.ts` (`@hrms/error-trace/server`).
+ */
 export {
   ERROR_LAYERS,
   ERROR_HIT_SOURCES,
@@ -28,38 +33,10 @@ export {
 } from "./heuristics.ts";
 
 export {
-  extractMessageCandidates,
-  catalogEntryId,
-  buildCatalogEntry,
-  type MessageCandidate,
-} from "./extract-messages.ts";
-
-export {
   searchErrorCatalog,
   dedupeErrorHits,
   type SearchErrorCatalogOptions,
 } from "./catalog-search.ts";
-
-export {
-  errorCatalogPath,
-  resetErrorCatalogCache,
-  loadErrorCatalog,
-} from "./load-catalog.ts";
-
-export {
-  resolveErrorTraceRoots,
-  rootExists,
-  DEFAULT_HRMS_SOURCE_ROOT,
-  DEFAULT_HRMS_DB_ROOT,
-  type ErrorTraceRoots,
-} from "./roots.ts";
-
-export {
-  scanLocalRoot,
-  searchLocalErrorSources,
-  type ScanLocalOptions,
-  type ScanLocalResult,
-} from "./scan-local.ts";
 
 export { describeErrorOrigin, type ErrorOrigin } from "./origin.ts";
 
@@ -100,15 +77,3 @@ export {
   enrichErrorHits,
   type EnrichedErrorHit,
 } from "./enrich.ts";
-
-export {
-  liveMatchToCatalogEntry,
-  liveMatchToHit,
-  type LiveProcedureMatch,
-} from "./live-hit.ts";
-
-export {
-  traceError,
-  type TraceErrorOptions,
-  type TraceErrorResult,
-} from "./trace.ts";

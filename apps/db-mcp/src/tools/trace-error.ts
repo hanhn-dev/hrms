@@ -2,7 +2,7 @@ import {
   searchStoredProcedureText,
   type DatabaseMcpConfig,
 } from '@hrms/database-inspector';
-import { traceError } from '@hrms/error-trace';
+import { traceError } from '@hrms/error-trace/server';
 
 import { jsonToolResult, operationErrorToolResult, type ToolCallback } from '../tool-types.js';
 

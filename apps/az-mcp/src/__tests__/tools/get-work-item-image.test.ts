@@ -41,7 +41,7 @@ const mockWorkItem: WorkItem = {
       contentType: 'application/pdf',
       size: 100,
       isImage: false,
-      resourceUri: null,
+      resourceUri: 'azdo://workitem/1234/attachments/doc-1',
     },
     {
       id: 'huge',

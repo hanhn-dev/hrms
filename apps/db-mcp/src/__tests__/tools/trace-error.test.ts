@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { DatabaseMcpConfig } from '@hrms/database-inspector';
-import { resetErrorCatalogCache } from '@hrms/error-trace';
+import { resetErrorCatalogCache } from '@hrms/error-trace/server';
 
 import { createServer } from '../../server.js';
 

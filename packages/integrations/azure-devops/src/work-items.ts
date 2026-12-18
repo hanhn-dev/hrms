@@ -219,9 +219,12 @@ async function mapAttachments(client: AzureDevOpsClient, raw: AzureWorkItem): Pr
         contentType: attributeContentType ?? fetchedMetadata.contentType,
         size: attributeSize ?? fetchedMetadata.size,
         isImage: isImageAttachment(name),
-        resourceUri: isImageAttachment(name) && typeof raw.id === 'number'
-          ? `azdo://workitem/${raw.id}/images/${id}`
-          : null,
+        resourceUri:
+          typeof raw.id === 'number'
+            ? isImageAttachment(name)
+              ? `azdo://workitem/${raw.id}/images/${id}`
+              : `azdo://workitem/${raw.id}/attachments/${id}`
+            : null,
       };
     }),
   );
@@ -322,6 +325,10 @@ function buildWorkItemHints(item: Omit<WorkItem, 'hints'>): string[] {
   for (const attachment of item.attachments) {
     if (attachment.isImage) {
       hints.push(`Call az_get_work_item_image with id=${item.id} and attachmentId=${attachment.id}`);
+    } else {
+      hints.push(
+        `Call az_get_work_item_attachment with id=${item.id} and attachmentId=${attachment.id}`,
+      );
     }
   }
 
@@ -335,15 +342,6 @@ function buildWorkItemHints(item: Omit<WorkItem, 'hints'>): string[] {
 
   if (item.relatedWorkItemIds.length > 0) {
     hints.push(`Related work items: ${item.relatedWorkItemIds.join(', ')}; fetch with az_get_work_items`);
-  }
-
-  const documentNames = item.attachments
-    .filter((attachment) => !attachment.isImage)
-    .map((attachment) => attachment.name);
-  if (documentNames.length > 0) {
-    hints.push(
-      `Non-image attachments (not fetchable via az_get_work_item_image): ${documentNames.join(', ')}`,
-    );
   }
 
   if (item.coverage.acceptanceCriteriaLooksBuriedInDescription) {

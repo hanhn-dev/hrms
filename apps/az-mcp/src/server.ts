@@ -13,12 +13,14 @@ import {
 import type { AzureDevOpsConfig } from '@hrms/azure-devops';
 import { z } from 'zod';
 import { buildDraftSpecFromWorkItemPrompt } from './prompts/draft-spec-from-work-item.js';
+import { createWorkItemAttachmentResourceHandler } from './resources/work-item-attachment-resource.js';
 import { createWorkItemImageResourceHandler } from './resources/work-item-image-resource.js';
 import { createAddWorkItemCommentHandler } from './tools/add-work-item-comment.js';
 import { createDeleteWorkItemCommentHandler } from './tools/delete-work-item-comment.js';
 import { createCreateWorkItemHandler } from './tools/create-work-item.js';
 import { createUpdateWorkItemCommentHandler } from './tools/update-work-item-comment.js';
 import { createGetPullRequestHandler } from './tools/get-pull-request.js';
+import { createGetWorkItemAttachmentHandler } from './tools/get-work-item-attachment.js';
 import { createGetWorkItemCommentsHandler } from './tools/get-work-item-comments.js';
 import { createGetWorkItemImageHandler } from './tools/get-work-item-image.js';
 import { createGetWorkItemPullRequestsHandler } from './tools/get-work-item-pull-requests.js';
@@ -38,7 +40,11 @@ import { createUpdatePullRequestThreadHandler } from './tools/update-pull-reques
 import { createUpdateWorkItemHandler } from './tools/update-work-item.js';
 
 type RegisteredToolResult = {
-  content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>;
+  content: Array<
+    | { type: 'text'; text: string }
+    | { type: 'image'; data: string; mimeType: string }
+    | { type: 'resource'; resource: { uri: string; mimeType: string; blob: string } }
+  >;
   isError?: boolean;
 };
 
@@ -61,6 +67,7 @@ function registerTool(
 
 export function createServer(config: AzureDevOpsConfig): McpServer {
   const client = new AzureDevOpsClient(config);
+  const readWorkItemAttachmentResource = createWorkItemAttachmentResourceHandler(client);
   const readWorkItemImageResource = createWorkItemImageResourceHandler(client);
 
   const server = new McpServer({
@@ -74,6 +81,7 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
   });
   const getWorkItemsHandler = createGetWorkItemsHandler(client);
   const getPullRequestHandler = createGetPullRequestHandler(client);
+  const getWorkItemAttachmentHandler = createGetWorkItemAttachmentHandler(client);
   const getWorkItemCommentsHandler = createGetWorkItemCommentsHandler(client);
   const getWorkItemImageHandler = createGetWorkItemImageHandler(client);
   const getWorkItemSpecContextHandler = createGetWorkItemSpecContextHandler(client);
@@ -340,6 +348,18 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
     },
     async ({ id, attachmentId }) =>
       getWorkItemImageHandler({ id: id as number, attachmentId: attachmentId as string }),
+  );
+
+  registerTool(
+    server,
+    'az_get_work_item_attachment',
+    'Retrieve one work item attachment of any type (PDF, Office, zip, image, etc.) as an embedded blob resource. Use for non-image attachments, or when you need raw bytes rather than vision image content. Prefer az_get_work_item_image for screenshots the model should see.',
+    {
+      id: z.number().int().positive().describe('Work item ID that owns the attachment'),
+      attachmentId: z.string().min(1).describe('Attachment ID from attachments[].id'),
+    },
+    async ({ id, attachmentId }) =>
+      getWorkItemAttachmentHandler({ id: id as number, attachmentId: attachmentId as string }),
   );
 
   registerTool(
@@ -755,6 +775,16 @@ export function createServer(config: AzureDevOpsConfig): McpServer {
       mimeType: 'application/octet-stream',
     },
     readWorkItemImageResource,
+  );
+
+  server.resource(
+    'work-item-attachment',
+    new ResourceTemplate('azdo://workitem/{id}/attachments/{attachmentId}', { list: undefined }),
+    {
+      description: 'Any attachment for an Azure DevOps work item as binary content.',
+      mimeType: 'application/octet-stream',
+    },
+    readWorkItemAttachmentResource,
   );
 
   return server;
